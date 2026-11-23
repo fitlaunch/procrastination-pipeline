@@ -67,15 +67,15 @@ Success criteria:
 
 ## Part 4: Add fake user sign-in
 
-- [ ] Add a login screen for the hardcoded `user` / `password` credentials.
-- [ ] Redirect unauthenticated users to login.
-- [ ] Persist authentication across browser reloads.
-- [ ] Add logout behavior that clears persisted authentication.
-- [ ] Prevent login from using a real or external identity provider.
+- [x] Add a login screen for the hardcoded `user` / `password` credentials.
+- [x] Show the login screen until the user signs in.
+- [x] Persist the demo authentication flag in browser storage across reloads.
+- [x] Add logout behavior that clears persisted authentication.
+- [x] Keep sign-in client-side and independent of external identity providers.
 
 Tests:
-- Unit test valid credentials, invalid credentials, and logout.
-- E2E test login redirect, reload persistence, logout, and protected Kanban access.
+- [x] Unit test valid credentials, invalid credentials, persistence, and logout.
+- [x] E2E test invalid credentials, reload persistence, logout, and protected Kanban access.
 
 Success criteria:
 - Correct credentials show the Kanban.
