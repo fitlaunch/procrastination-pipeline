@@ -103,18 +103,18 @@ Success criteria:
 
 ## Part 6: Backend
 
-- [ ] Create the SQLite database automatically when absent.
-- [ ] Seed a new user's board with the five existing demo columns and sample cards.
-- [ ] Add API routes to read and change boards, columns, and cards.
-- [ ] Scope board changes to the signed-in MVP user.
-- [ ] Use clear status codes and minimal validation for invalid requests.
+- [x] Create the SQLite database automatically when absent.
+- [x] Seed a new user's board with the five existing demo columns and sample cards.
+- [x] Add API routes to read and change boards, columns, and cards.
+- [x] Scope board changes to the signed-in MVP user.
+- [x] Use clear status codes and minimal validation for invalid requests.
 
 Tests:
-- Backend unit tests for database creation and seeding.
-- Tests for board read/update behavior.
-- Tests for card create, edit, delete, and move behavior.
-- Tests for column rename behavior and fixed-column count.
-- Tests for not-found and invalid-input cases.
+- [x] Backend unit tests for database creation and seeding.
+- [x] Tests for board read/update behavior.
+- [x] Tests for card create, edit, delete, and move behavior.
+- [x] Tests for column rename behavior and fixed-column count.
+- [x] Tests for not-found and invalid-input cases.
 
 Success criteria:
 - The database creates itself from a clean local state.
