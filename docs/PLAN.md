@@ -85,16 +85,16 @@ Success criteria:
 
 ## Part 5: Database modeling
 
-- [ ] Define the users, boards, columns, and cards schema.
-- [ ] Define stable IDs and card/column ordering.
-- [ ] Account for future multiple users while implementing one board for the MVP.
-- [ ] Save the proposed schema as JSON in `docs/`.
-- [ ] Document SQLite behavior, initialization, and migration approach.
-- [ ] Present the schema for explicit user approval.
+- [x] Define the users, boards, columns, and cards schema.
+- [x] Define stable IDs and card/column ordering.
+- [x] Account for future multiple users while implementing one board for the MVP.
+- [x] Save the proposed schema as JSON in `docs/`.
+- [x] Document SQLite behavior, initialization, and migration approach.
+- [x] Present the schema for explicit user approval.
 
 Tests:
-- Validate the JSON schema document or its expected structure.
-- Test database initialization and foreign-key relationships.
+- [x] Validate the JSON schema document and its expected table/column structure.
+- [ ] Test database initialization and foreign-key relationships in Part 6.
 
 Success criteria:
 - The schema is minimal and supports the MVP and future multiple users.
