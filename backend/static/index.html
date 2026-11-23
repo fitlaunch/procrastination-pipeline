@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Project Management MVP</title>
+  </head>
+  <body>
+    <main>
+      <h1>Hello World</h1>
+      <button id="status-button" type="button">Call API</button>
+      <p id="status-result" aria-live="polite"></p>
+    </main>
+    <script>
+      document.querySelector("#status-button").addEventListener("click", async () => {
+        const response = await fetch("/api/status");
+        const data = await response.json();
+        document.querySelector("#status-result").textContent = data.status;
+      });
+    </script>
+  </body>
+</html>

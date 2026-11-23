@@ -1,4 +1,32 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
+
+const dragCardToColumn = async (
+  page: Page,
+  cardId: string,
+  targetColumnId: string
+) => {
+  const card = page.getByTestId(`card-${cardId}`);
+  const targetColumn = page.getByTestId(`column-${targetColumnId}`);
+  await card.scrollIntoViewIfNeeded();
+  const cardBox = await card.boundingBox();
+  const columnBox = await targetColumn.boundingBox();
+  if (!cardBox || !columnBox) {
+    throw new Error("Unable to resolve drag coordinates.");
+  }
+
+  await page.mouse.move(
+    cardBox.x + cardBox.width * 0.9,
+    cardBox.y + cardBox.height / 2
+  );
+  await page.mouse.down();
+  await page.mouse.move(
+    columnBox.x + 10,
+    columnBox.y + 120,
+    { steps: 12 }
+  );
+  await page.mouse.up();
+  await expect(targetColumn.getByTestId(`card-${cardId}`)).toBeVisible();
+};
 
 test("loads the kanban board", async ({ page }) => {
   await page.goto("/");
@@ -36,6 +64,26 @@ test("moves a card between columns", async ({ page }) => {
     columnBox.y + 120,
     { steps: 12 }
   );
+  const preview = page.getByTestId("card-preview-card-1");
+  await expect(preview).toBeVisible();
+  const previewBox = await preview.boundingBox();
+  expect(previewBox?.width).toBe(cardBox.width);
   await page.mouse.up();
   await expect(targetColumn.getByTestId("card-card-1")).toBeVisible();
 });
+
+for (const [cardId, targetColumnId] of [
+  ["card-1", "col-discovery"],
+  ["card-4", "col-discovery"],
+  ["card-3", "col-backlog"],
+  ["card-3", "col-review"],
+  ["card-6", "col-discovery"],
+  ["card-4", "col-review"],
+  ["card-8", "col-review"],
+  ["card-6", "col-done"],
+]) {
+  test(`moves ${cardId} into ${targetColumnId}`, async ({ page }) => {
+    await page.goto("/");
+    await dragCardToColumn(page, cardId, targetColumnId);
+  });
+}

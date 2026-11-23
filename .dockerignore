@@ -1,0 +1,8 @@
+.git
+.env
+.venv
+frontend/node_modules
+frontend/.next
+frontend/test-results
+backend/.venv
+backend/__pycache__

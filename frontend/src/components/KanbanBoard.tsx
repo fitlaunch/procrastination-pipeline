@@ -5,6 +5,7 @@ import {
   DndContext,
   DragOverlay,
   PointerSensor,
+  pointerWithin,
   useSensor,
   useSensors,
   closestCorners,
@@ -15,9 +16,15 @@ import { KanbanColumn } from "@/components/KanbanColumn";
 import { KanbanCardPreview } from "@/components/KanbanCardPreview";
 import { createId, initialData, moveCard, type BoardData } from "@/lib/kanban";
 
+const collisionDetection = (args: Parameters<typeof pointerWithin>[0]) => {
+  const pointerCollisions = pointerWithin(args);
+  return pointerCollisions.length > 0 ? pointerCollisions : closestCorners(args);
+};
+
 export const KanbanBoard = () => {
   const [board, setBoard] = useState<BoardData>(() => initialData);
   const [activeCardId, setActiveCardId] = useState<string | null>(null);
+  const [activeCardWidth, setActiveCardWidth] = useState<number | null>(null);
 
   const sensors = useSensors(
     useSensor(PointerSensor, {
@@ -29,11 +36,13 @@ export const KanbanBoard = () => {
 
   const handleDragStart = (event: DragStartEvent) => {
     setActiveCardId(event.active.id as string);
+    setActiveCardWidth(event.active.rect.current.initial?.width ?? null);
   };
 
   const handleDragEnd = (event: DragEndEvent) => {
     const { active, over } = event;
     setActiveCardId(null);
+    setActiveCardWidth(null);
 
     if (!over || active.id === over.id) {
       return;
@@ -135,7 +144,7 @@ export const KanbanBoard = () => {
 
         <DndContext
           sensors={sensors}
-          collisionDetection={closestCorners}
+          collisionDetection={collisionDetection}
           onDragStart={handleDragStart}
           onDragEnd={handleDragEnd}
         >
@@ -151,9 +160,12 @@ export const KanbanBoard = () => {
               />
             ))}
           </section>
-          <DragOverlay>
+          <DragOverlay adjustScale={false}>
             {activeCard ? (
-              <div className="w-[260px]">
+              <div
+                className="h-full"
+                style={activeCardWidth ? { width: activeCardWidth } : undefined}
+              >
                 <KanbanCardPreview card={activeCard} />
               </div>
             ) : null}
