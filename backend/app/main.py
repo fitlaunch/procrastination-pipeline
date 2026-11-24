@@ -19,11 +19,18 @@ from app.database import (
 from app.schemas import (
     BoardResponse,
     CardResponse,
+    ChatRequest,
+    ChatResponse,
     ColumnResponse,
     CreateCardRequest,
     MoveCardRequest,
     RenameColumnRequest,
     UpdateCardRequest,
+)
+from app.openrouter import (
+    OpenRouterConfigurationError,
+    OpenRouterUpstreamError,
+    chat_completion,
 )
 
 
@@ -144,6 +151,17 @@ async def root() -> FileResponse:
 @router.get("/api/status")
 async def status() -> dict[str, str]:
     return {"status": "ok"}
+
+
+@router.post("/api/chat", response_model=ChatResponse)
+async def chat(request: ChatRequest) -> ChatResponse:
+    try:
+        response = await chat_completion(request.prompt)
+    except OpenRouterConfigurationError as error:
+        raise HTTPException(status_code=503, detail=str(error)) from error
+    except OpenRouterUpstreamError as error:
+        raise HTTPException(status_code=502, detail=str(error)) from error
+    return ChatResponse(response=response)
 
 
 @router.get("/api/board", response_model=BoardResponse)

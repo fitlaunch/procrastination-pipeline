@@ -1,10 +1,14 @@
 import sqlite3
+import asyncio
+import json
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 
 from app.database import connect
 from app.main import create_app
+from app.openrouter import OpenRouterUpstreamError, chat_completion
 
 
 @pytest.fixture
@@ -38,6 +42,49 @@ def test_status_api(client) -> None:
 
     assert response.status_code == 200
     assert response.json() == {"status": "ok"}
+
+
+def test_chat_requires_openrouter_api_key(client, monkeypatch) -> None:
+    monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
+
+    response = client.post("/api/chat", json={"prompt": "2+2"})
+
+    assert response.status_code == 503
+    assert response.json()["detail"] == "OPENROUTER_API_KEY is not configured."
+
+
+def test_chat_completion_prompt_and_response(monkeypatch) -> None:
+    monkeypatch.setenv("OPENROUTER_API_KEY", "test-key")
+
+    async def handler(request: httpx.Request) -> httpx.Response:
+        assert str(request.url) == "https://openrouter.ai/api/v1/chat/completions"
+        assert request.headers["Authorization"] == "Bearer test-key"
+        assert request.url.path == "/api/v1/chat/completions"
+        payload = json.loads(request.content)
+        assert payload["model"] == "openai/gpt-oss-120b"
+        assert payload["messages"] == [{"role": "user", "content": "2+2"}]
+        return httpx.Response(
+            200,
+            json={"choices": [{"message": {"content": "4"}}]},
+        )
+
+    transport = httpx.MockTransport(handler)
+    result = asyncio.run(chat_completion("2+2", transport=transport))
+
+    assert result == "4"
+
+
+def test_chat_completion_handles_upstream_failure(monkeypatch) -> None:
+    monkeypatch.setenv("OPENROUTER_API_KEY", "test-key")
+
+    transport = httpx.MockTransport(
+        lambda request: httpx.Response(503, json={"error": "Unavailable"})
+    )
+
+    with pytest.raises(OpenRouterUpstreamError) as error:
+        asyncio.run(chat_completion("2+2", transport=transport))
+
+    assert "status 503" in str(error.value)
 
 
 def test_database_is_created_and_seeded(database_path, client) -> None:

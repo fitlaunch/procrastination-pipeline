@@ -46,3 +46,11 @@ class UpdateCardRequest(ApiModel):
 class MoveCardRequest(ApiModel):
     column_id: str
     position: int = Field(ge=0)
+
+
+class ChatRequest(ApiModel):
+    prompt: str = Field(min_length=1)
+
+
+class ChatResponse(ApiModel):
+    response: str

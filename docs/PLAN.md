@@ -5,7 +5,7 @@ This plan tracks the MVP implementation in incremental, tested phases. Parts 1â€
 ## Confirmed MVP decisions
 
 - A new board starts with the existing five demo columns and sample cards.
-- Login persists across browser reloads.
+- Demo sign-in persists on reload within a tab; new tabs require sign-in.
 - The MVP supports one hardcoded user (`user` / `password`) and one board per user.
 - The app runs locally in Docker.
 - The backend uses FastAPI, SQLite, and OpenRouter.
@@ -75,12 +75,13 @@ Success criteria:
 
 Tests:
 - [x] Unit test valid credentials, invalid credentials, persistence, and logout.
-- [x] E2E test invalid credentials, reload persistence, logout, and protected Kanban access.
+- [x] E2E test invalid credentials, same-tab reload persistence, logout, protected access, and new-tab sign-in.
 
 Success criteria:
 - Correct credentials show the Kanban.
 - Incorrect credentials stay on login and show an error.
 - Reload keeps the user signed in.
+- A new tab requires its own sign-in.
 - Logout requires login again.
 
 ## Part 5: Database modeling
@@ -128,12 +129,14 @@ Success criteria:
 - [x] Keep the visible board in sync after successful mutations.
 - [x] Show loading and request errors to the user.
 - [x] Preserve the existing UI and user experience.
+- [x] Keep Edit/Remove controls inside cards with gold outlines, blue dots, and accent hover/press states.
 
 Tests:
 - [x] Frontend unit tests for API-backed loading and mutation states.
 - [x] Backend integration tests for frontend request shapes.
 - [x] E2E tests for reload persistence and cross-action persistence.
 - [x] E2E tests for rename, add/edit/delete, drag, and logout flows.
+- [x] E2E test for action-button containment and accent colors at a narrow viewport.
 
 Success criteria:
 - Reload shows the persisted board.
@@ -142,14 +145,16 @@ Success criteria:
 
 ## Part 8: AI connectivity
 
-- [ ] Add server configuration for `OPENROUTER_API_KEY`.
-- [ ] Use `openai/gpt-oss-120b`.
-- [ ] Add a minimal backend OpenRouter connectivity route or service.
-- [ ] Add safe handling for missing configuration and upstream failures.
+- [x] Add server configuration for `OPENROUTER_API_KEY`.
+- [x] Use `openai/gpt-oss-120b`.
+- [x] Use the hardcoded OpenRouter base URL `https://openrouter.ai/api/v1` for now.
+- [x] Add `POST /api/chat` as the minimal backend OpenRouter connectivity route.
+- [x] Add safe handling for missing configuration and upstream failures.
+- [x] Do not mock or substitute responses before sending a request to OpenRouter.
 
 Tests:
-- Mock unit tests for prompt and response handling.
-- Run a live `2+2` connectivity test through OpenRouter when credentials are available.
+- Unit tests for prompt and upstream response handling, with HTTP mocked only at the OpenRouter boundary.
+- Run a live `2+2` connectivity test through `POST /api/chat` when credentials are available.
 
 Success criteria:
 - The backend returns a known correct result for the live `2+2` test.
