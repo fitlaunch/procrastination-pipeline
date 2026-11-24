@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   DndContext,
   DragOverlay,
@@ -14,7 +14,15 @@ import {
 } from "@dnd-kit/core";
 import { KanbanColumn } from "@/components/KanbanColumn";
 import { KanbanCardPreview } from "@/components/KanbanCardPreview";
-import { createId, initialData, moveCard, type BoardData } from "@/lib/kanban";
+import {
+  createCard as createCardRequest,
+  deleteCard as deleteCardRequest,
+  getBoard,
+  moveCard as moveCardRequest,
+  renameColumn as renameColumnRequest,
+  updateCard as updateCardRequest,
+} from "@/lib/api";
+import { moveCard, type BoardData } from "@/lib/kanban";
 
 const collisionDetection = (args: Parameters<typeof pointerWithin>[0]) => {
   const pointerCollisions = pointerWithin(args);
@@ -26,9 +34,10 @@ type KanbanBoardProps = {
 };
 
 export const KanbanBoard = ({ onLogout }: KanbanBoardProps) => {
-  const [board, setBoard] = useState<BoardData>(() => initialData);
+  const [board, setBoard] = useState<BoardData | null>(null);
   const [activeCardId, setActiveCardId] = useState<string | null>(null);
   const [activeCardWidth, setActiveCardWidth] = useState<number | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
   const sensors = useSensors(
     useSensor(PointerSensor, {
@@ -36,7 +45,59 @@ export const KanbanBoard = ({ onLogout }: KanbanBoardProps) => {
     })
   );
 
-  const cardsById = useMemo(() => board.cards, [board.cards]);
+  const refreshBoard = useCallback(async () => {
+    try {
+      setBoard(await getBoard());
+      setError(null);
+    } catch (requestError) {
+      setError(
+        requestError instanceof Error
+          ? requestError.message
+          : "Unable to load the board."
+      );
+    }
+  }, []);
+
+  useEffect(() => {
+    let isMounted = true;
+    getBoard()
+      .then((loadedBoard) => {
+        if (isMounted) {
+          setBoard(loadedBoard);
+          setError(null);
+        }
+      })
+      .catch((requestError: unknown) => {
+        if (isMounted) {
+          setError(
+            requestError instanceof Error
+              ? requestError.message
+              : "Unable to load the board."
+          );
+        }
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  const runMutation = async (mutation: () => Promise<void>) => {
+    setError(null);
+    try {
+      await mutation();
+      return true;
+    } catch (requestError) {
+      setError(
+        requestError instanceof Error
+          ? requestError.message
+          : "Unable to save the board change."
+      );
+      return false;
+    }
+  };
+
+  const cardsById = useMemo(() => board?.cards ?? {}, [board?.cards]);
 
   const handleDragStart = (event: DragStartEvent) => {
     setActiveCardId(event.active.id as string);
@@ -48,59 +109,126 @@ export const KanbanBoard = ({ onLogout }: KanbanBoardProps) => {
     setActiveCardId(null);
     setActiveCardWidth(null);
 
-    if (!over || active.id === over.id) {
+    if (!over || active.id === over.id || !board) {
       return;
     }
 
-    setBoard((prev) => ({
-      ...prev,
-      columns: moveCard(prev.columns, active.id as string, over.id as string),
-    }));
+    const activeId = String(active.id);
+    const nextColumns = moveCard(board.columns, activeId, String(over.id));
+    const targetColumn = nextColumns.find((column) =>
+      column.cardIds.includes(activeId)
+    );
+    if (!targetColumn) {
+      return;
+    }
+    const position = targetColumn.cardIds.indexOf(activeId);
+
+    void runMutation(async () => {
+      await moveCardRequest(activeId, targetColumn.id, position);
+      setBoard((previous) =>
+        previous ? { ...previous, columns: nextColumns } : previous
+      );
+    });
   };
 
   const handleRenameColumn = (columnId: string, title: string) => {
-    setBoard((prev) => ({
-      ...prev,
-      columns: prev.columns.map((column) =>
-        column.id === columnId ? { ...column, title } : column
-      ),
-    }));
+    return runMutation(async () => {
+      await renameColumnRequest(columnId, title);
+      setBoard((previous) =>
+        previous
+          ? {
+              ...previous,
+              columns: previous.columns.map((column) =>
+                column.id === columnId ? { ...column, title } : column
+              ),
+            }
+          : previous
+      );
+    });
   };
 
   const handleAddCard = (columnId: string, title: string, details: string) => {
-    const id = createId("card");
-    setBoard((prev) => ({
-      ...prev,
-      cards: {
-        ...prev.cards,
-        [id]: { id, title, details: details || "No details yet." },
-      },
-      columns: prev.columns.map((column) =>
-        column.id === columnId
-          ? { ...column, cardIds: [...column.cardIds, id] }
-          : column
-      ),
-    }));
+    return runMutation(async () => {
+      const card = await createCardRequest(
+        columnId,
+        title,
+        details || "No details yet."
+      );
+      setBoard((previous) =>
+        previous
+          ? {
+              ...previous,
+              cards: { ...previous.cards, [card.id]: card },
+              columns: previous.columns.map((column) =>
+                column.id === columnId
+                  ? { ...column, cardIds: [...column.cardIds, card.id] }
+                  : column
+              ),
+            }
+          : previous
+      );
+    });
+  };
+
+  const handleUpdateCard = (
+    cardId: string,
+    title: string,
+    details: string
+  ) => {
+    return runMutation(async () => {
+      const card = await updateCardRequest(cardId, title, details);
+      setBoard((previous) =>
+        previous
+          ? { ...previous, cards: { ...previous.cards, [card.id]: card } }
+          : previous
+      );
+    });
   };
 
   const handleDeleteCard = (columnId: string, cardId: string) => {
-    setBoard((prev) => {
-      return {
-        ...prev,
-        cards: Object.fromEntries(
-          Object.entries(prev.cards).filter(([id]) => id !== cardId)
-        ),
-        columns: prev.columns.map((column) =>
-          column.id === columnId
-            ? {
-                ...column,
-                cardIds: column.cardIds.filter((id) => id !== cardId),
-              }
-            : column
-        ),
-      };
+    return runMutation(async () => {
+      await deleteCardRequest(cardId);
+      setBoard((previous) =>
+        previous
+          ? {
+              ...previous,
+              cards: Object.fromEntries(
+                Object.entries(previous.cards).filter(([id]) => id !== cardId)
+              ),
+              columns: previous.columns.map((column) =>
+                column.id === columnId
+                  ? {
+                      ...column,
+                      cardIds: column.cardIds.filter((id) => id !== cardId),
+                    }
+                  : column
+              ),
+            }
+          : previous
+      );
     });
   };
+
+  if (!board) {
+    return (
+      <main className="flex min-h-screen flex-col items-center justify-center gap-4 px-6 text-sm text-[var(--gray-text)]">
+        {error ? (
+          <>
+            <p role="alert">{error}</p>
+            <button
+              className="rounded-full bg-[var(--secondary-purple)] px-5 py-3 text-sm font-semibold text-white"
+              onClick={() => void refreshBoard()}
+              type="button"
+            >
+              Retry
+            </button>
+          </>
+        ) : (
+          <p role="status">Loading board...</p>
+        )}
+      </main>
+    );
+  }
 
   const activeCard = activeCardId ? cardsById[activeCardId] : null;
 
@@ -157,6 +285,15 @@ export const KanbanBoard = ({ onLogout }: KanbanBoardProps) => {
           </div>
         </header>
 
+        {error && (
+          <p
+            className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"
+            role="alert"
+          >
+            {error}
+          </p>
+        )}
+
         <DndContext
           sensors={sensors}
           collisionDetection={collisionDetection}
@@ -171,6 +308,7 @@ export const KanbanBoard = ({ onLogout }: KanbanBoardProps) => {
                 cards={column.cardIds.map((cardId) => board.cards[cardId])}
                 onRename={handleRenameColumn}
                 onAddCard={handleAddCard}
+                onUpdateCard={handleUpdateCard}
                 onDeleteCard={handleDeleteCard}
               />
             ))}

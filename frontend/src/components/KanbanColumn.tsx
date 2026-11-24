@@ -8,9 +8,10 @@ import { NewCardForm } from "@/components/NewCardForm";
 type KanbanColumnProps = {
   column: Column;
   cards: Card[];
-  onRename: (columnId: string, title: string) => void;
-  onAddCard: (columnId: string, title: string, details: string) => void;
-  onDeleteCard: (columnId: string, cardId: string) => void;
+  onRename: (columnId: string, title: string) => Promise<boolean>;
+  onAddCard: (columnId: string, title: string, details: string) => Promise<boolean>;
+  onUpdateCard: (cardId: string, title: string, details: string) => Promise<boolean>;
+  onDeleteCard: (columnId: string, cardId: string) => Promise<boolean>;
 };
 
 export const KanbanColumn = ({
@@ -18,6 +19,7 @@ export const KanbanColumn = ({
   cards,
   onRename,
   onAddCard,
+  onUpdateCard,
   onDeleteCard,
 }: KanbanColumnProps) => {
   const { setNodeRef, isOver } = useDroppable({ id: column.id });
@@ -40,8 +42,21 @@ export const KanbanColumn = ({
             </span>
           </div>
           <input
-            value={column.title}
-            onChange={(event) => onRename(column.id, event.target.value)}
+            key={`${column.id}-${column.title}`}
+            defaultValue={column.title}
+            onBlur={(event) => {
+              const nextTitle = event.currentTarget.value.trim();
+              if (!nextTitle || nextTitle === column.title) {
+                event.currentTarget.value = column.title;
+                return;
+              }
+              const input = event.currentTarget;
+              void onRename(column.id, nextTitle).then((saved) => {
+                if (!saved) {
+                  input.value = column.title;
+                }
+              });
+            }}
             className="mt-3 w-full bg-transparent font-display text-lg font-semibold text-[var(--navy-dark)] outline-none"
             aria-label="Column title"
           />
@@ -53,6 +68,7 @@ export const KanbanColumn = ({
             <KanbanCard
               key={card.id}
               card={card}
+              onUpdate={onUpdateCard}
               onDelete={(cardId) => onDeleteCard(column.id, cardId)}
             />
           ))}

@@ -1,6 +1,6 @@
 # Project Management MVP Plan
 
-This plan implements the MVP in incremental, tested phases. Work is stopped at the approval checkpoint below after Part 1.
+This plan tracks the MVP implementation in incremental, tested phases. Parts 1–7 are complete; the remaining phases are planned, not started.
 
 ## Confirmed MVP decisions
 
@@ -16,7 +16,7 @@ This plan implements the MVP in incremental, tested phases. Work is stopped at t
 - [x] Replace this outline with a detailed implementation checklist.
 - [x] Create `frontend/AGENTS.md` describing the existing frontend.
 - [x] Define tests and success criteria for every implementation phase.
-- [ ] Obtain user approval before implementation begins.
+- [x] Obtain user approval before implementation begins.
 
 Success criteria:
 - This document covers each planned phase and a clear validation target.
@@ -69,7 +69,7 @@ Success criteria:
 
 - [x] Add a login screen for the hardcoded `user` / `password` credentials.
 - [x] Show the login screen until the user signs in.
-- [x] Persist the demo authentication flag in browser storage across reloads.
+- [x] Persist demo authentication in tab-scoped storage across reloads.
 - [x] Add logout behavior that clears persisted authentication.
 - [x] Keep sign-in client-side and independent of external identity providers.
 
@@ -94,7 +94,7 @@ Success criteria:
 
 Tests:
 - [x] Validate the JSON schema document and its expected table/column structure.
-- [ ] Test database initialization and foreign-key relationships in Part 6.
+- [x] Test database initialization and foreign-key relationships in Part 6.
 
 Success criteria:
 - The schema is minimal and supports the MVP and future multiple users.
@@ -123,17 +123,17 @@ Success criteria:
 
 ## Part 7: Frontend + Backend
 
-- [ ] Replace frontend-only Kanban state with API reads and mutations.
-- [ ] Persist column renames, card create/edit/delete, and moves.
-- [ ] Use optimistic updates only where they remain reliable and simple.
-- [ ] Refresh or reconcile state after mutations.
-- [ ] Preserve the existing UI and user experience.
+- [x] Replace frontend-only Kanban state with API reads and mutations.
+- [x] Persist column renames, card create/edit/delete, and moves.
+- [x] Keep the visible board in sync after successful mutations.
+- [x] Show loading and request errors to the user.
+- [x] Preserve the existing UI and user experience.
 
 Tests:
-- Frontend unit tests for API-backed loading and mutation states.
-- Backend integration tests for frontend request shapes.
-- E2E tests for reload persistence and cross-action persistence.
-- E2E tests for rename, add/edit/delete, drag, and logout flows.
+- [x] Frontend unit tests for API-backed loading and mutation states.
+- [x] Backend integration tests for frontend request shapes.
+- [x] E2E tests for reload persistence and cross-action persistence.
+- [x] E2E tests for rename, add/edit/delete, drag, and logout flows.
 
 Success criteria:
 - Reload shows the persisted board.

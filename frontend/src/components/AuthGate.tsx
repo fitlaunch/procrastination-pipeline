@@ -7,15 +7,13 @@ const authStorageKey = "pm-authenticated";
 const authChangeEvent = "pm-auth-changed";
 
 const subscribeToAuth = (callback: () => void) => {
-  window.addEventListener("storage", callback);
   window.addEventListener(authChangeEvent, callback);
   return () => {
-    window.removeEventListener("storage", callback);
     window.removeEventListener(authChangeEvent, callback);
   };
 };
 
-const getAuthSnapshot = () => localStorage.getItem(authStorageKey) === "true";
+const getAuthSnapshot = () => sessionStorage.getItem(authStorageKey) === "true";
 const getServerAuthSnapshot = () => null;
 
 export const AuthGate = () => {
@@ -36,13 +34,13 @@ export const AuthGate = () => {
       return;
     }
 
-    localStorage.setItem(authStorageKey, "true");
+    sessionStorage.setItem(authStorageKey, "true");
     window.dispatchEvent(new Event(authChangeEvent));
     setHasLoginError(false);
   };
 
   const handleLogout = () => {
-    localStorage.removeItem(authStorageKey);
+    sessionStorage.removeItem(authStorageKey);
     window.dispatchEvent(new Event(authChangeEvent));
   };
 

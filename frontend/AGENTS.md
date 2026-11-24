@@ -23,7 +23,7 @@ This directory contains the existing Next.js 16 frontend for the Project Managem
 
 ## Current behavior
 
-The board is fully client-side and starts with `initialData` in `src/lib/kanban.ts`. It has five fixed columns. Column names are editable, cards can be added and removed, and cards can be reordered or moved between columns with dnd-kit.
+The demo login stores its flag in tab-scoped `sessionStorage`, so it survives reloads in the same tab but is not shared with a new tab. The board loads from the FastAPI API and persists column renames, card changes, and moves in SQLite. It has five fixed columns and supports drag and drop with dnd-kit.
 
 ## Conventions
 
@@ -31,7 +31,7 @@ The board is fully client-side and starts with `initialData` in `src/lib/kanban.
 - Use the existing component and test patterns.
 - Preserve the project color variables in `globals.css`.
 - Prefer existing types and helpers over duplicate board logic.
-- Keep mutations client-side until Part 7; do not introduce backend code from an implementation phase before that phase.
+- Persist board changes through the helpers in `src/lib/api.ts`.
 
 ## Commands
 

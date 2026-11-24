@@ -1,10 +1,18 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { beforeEach, vi } from "vitest";
 import { AuthGate } from "@/components/AuthGate";
+import { getBoard } from "@/lib/api";
+import { initialData } from "@/lib/kanban";
+
+vi.mock("@/lib/api", () => ({
+  getBoard: vi.fn(),
+}));
 
 describe("AuthGate", () => {
   beforeEach(() => {
-    localStorage.clear();
+    sessionStorage.clear();
+    vi.mocked(getBoard).mockResolvedValue(structuredClone(initialData));
   });
 
   it("rejects invalid credentials", async () => {
@@ -20,7 +28,7 @@ describe("AuthGate", () => {
     expect(screen.queryByRole("heading", { name: "Kanban Studio" })).not.toBeInTheDocument();
   });
 
-  it("signs in and stores the session across mounts", async () => {
+  it("signs in and stores the session across mounts in the same tab", async () => {
     const user = userEvent.setup();
     const { unmount } = render(<AuthGate />);
 
@@ -29,7 +37,7 @@ describe("AuthGate", () => {
     await user.click(screen.getByRole("button", { name: "Sign in" }));
 
     expect(screen.getByRole("heading", { name: "Kanban Studio" })).toBeInTheDocument();
-    expect(localStorage.getItem("pm-authenticated")).toBe("true");
+    expect(sessionStorage.getItem("pm-authenticated")).toBe("true");
 
     unmount();
     render(<AuthGate />);
@@ -38,12 +46,12 @@ describe("AuthGate", () => {
   });
 
   it("logs out and clears the stored session", async () => {
-    localStorage.setItem("pm-authenticated", "true");
+    sessionStorage.setItem("pm-authenticated", "true");
     render(<AuthGate />);
 
     await userEvent.click(await screen.findByRole("button", { name: "Log out" }));
 
     expect(screen.getByRole("heading", { name: "Sign in" })).toBeInTheDocument();
-    expect(localStorage.getItem("pm-authenticated")).toBeNull();
+    expect(sessionStorage.getItem("pm-authenticated")).toBeNull();
   });
 });
