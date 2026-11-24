@@ -1,6 +1,10 @@
 import os
+import json
 
 import httpx
+from pydantic import ValidationError
+
+from app.schemas import AIChatResponse
 
 
 OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
@@ -18,13 +22,94 @@ class OpenRouterUpstreamError(RuntimeError):
 async def chat_completion(
     prompt: str,
     *,
+    board: dict | None = None,
+    history: list[dict] | None = None,
     transport: httpx.AsyncBaseTransport | None = None,
-) -> str:
+) -> AIChatResponse:
     api_key = os.environ.get("OPENROUTER_API_KEY")
     if not api_key:
         raise OpenRouterConfigurationError(
             "OPENROUTER_API_KEY is not configured."
         )
+
+    context = (
+        "You manage the user's Kanban board. "
+        "Return only the requested JSON object. "
+        "Use board_updates only for supported board changes."
+    )
+    if board is not None:
+        context += f"\nCurrent board JSON:\n{json.dumps(board, ensure_ascii=False)}"
+
+    messages = [{"role": "system", "content": context}]
+    messages.extend(history or [])
+    messages.append({"role": "user", "content": prompt})
+
+    response_format = {
+        "type": "json_schema",
+        "json_schema": {
+            "name": "kanban_chat_response",
+            "strict": True,
+            "schema": {
+                "type": "object",
+                "additionalProperties": False,
+                "properties": {
+                    "response": {"type": "string"},
+                    "board_updates": {
+                        "type": "array",
+                        "items": {
+                            "oneOf": [
+                                {
+                                    "type": "object",
+                                    "additionalProperties": False,
+                                    "properties": {
+                                        "operation": {"type": "string", "const": "create_card"},
+                                        "column_id": {"type": "string"},
+                                        "title": {"type": "string", "minLength": 1},
+                                        "details": {"type": "string"},
+                                        "position": {"type": ["integer", "null"], "minimum": 0},
+                                    },
+                                    "required": ["operation", "column_id", "title", "details", "position"],
+                                },
+                                {
+                                    "type": "object",
+                                    "additionalProperties": False,
+                                    "properties": {
+                                        "operation": {"type": "string", "const": "edit_card"},
+                                        "card_id": {"type": "string"},
+                                        "title": {"type": ["string", "null"], "minLength": 1},
+                                        "details": {"type": ["string", "null"]},
+                                    },
+                                    "required": ["operation", "card_id", "title", "details"],
+                                },
+                                {
+                                    "type": "object",
+                                    "additionalProperties": False,
+                                    "properties": {
+                                        "operation": {"type": "string", "const": "rename_column"},
+                                        "column_id": {"type": "string"},
+                                        "title": {"type": "string", "minLength": 1},
+                                    },
+                                    "required": ["operation", "column_id", "title"],
+                                },
+                                {
+                                    "type": "object",
+                                    "additionalProperties": False,
+                                    "properties": {
+                                        "operation": {"type": "string", "const": "move_card"},
+                                        "card_id": {"type": "string"},
+                                        "column_id": {"type": "string"},
+                                        "position": {"type": "integer", "minimum": 0},
+                                    },
+                                    "required": ["operation", "card_id", "column_id", "position"],
+                                },
+                            ]
+                        },
+                    },
+                },
+                "required": ["response", "board_updates"],
+            },
+        },
+    }
 
     async with httpx.AsyncClient(
         base_url=OPENROUTER_BASE_URL,
@@ -39,7 +124,8 @@ async def chat_completion(
                 },
                 json={
                     "model": OPENROUTER_MODEL,
-                    "messages": [{"role": "user", "content": prompt}],
+                    "messages": messages,
+                    "response_format": response_format,
                 },
             )
         except httpx.HTTPError as error:
@@ -63,4 +149,9 @@ async def chat_completion(
         raise OpenRouterUpstreamError(
             "OpenRouter returned an empty response."
         )
-    return content
+    try:
+        return AIChatResponse.model_validate_json(content)
+    except (ValidationError, json.JSONDecodeError) as error:
+        raise OpenRouterUpstreamError(
+            "OpenRouter returned an invalid structured response."
+        ) from error

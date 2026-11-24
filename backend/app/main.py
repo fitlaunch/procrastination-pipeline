@@ -17,13 +17,18 @@ from app.database import (
     resolve_database_path,
 )
 from app.schemas import (
+    AIChatResponse,
     BoardResponse,
     CardResponse,
     ChatRequest,
     ChatResponse,
     ColumnResponse,
+    CreateBoardOperation,
     CreateCardRequest,
+    EditBoardOperation,
     MoveCardRequest,
+    MoveBoardOperation,
+    RenameBoardOperation,
     RenameColumnRequest,
     UpdateCardRequest,
 )
@@ -143,6 +148,111 @@ def set_column_card_order(
         )
 
 
+def validate_board_updates(
+    connection: sqlite3.Connection,
+    board_id: str,
+    updates: list,
+) -> dict[str, list[str]]:
+    card_ids_by_column = {
+        column["id"]: get_column_card_ids(connection, column["id"])
+        for column in connection.execute(
+            "SELECT id FROM columns WHERE board_id = ?",
+            (board_id,),
+        ).fetchall()
+    }
+
+    for update in updates:
+        if isinstance(update, RenameBoardOperation):
+            column = connection.execute(
+                "SELECT id FROM columns WHERE id = ? AND board_id = ?",
+                (update.column_id, board_id),
+            ).fetchone()
+            if column is None:
+                raise HTTPException(status_code=422, detail="AI referenced an unknown column.")
+        elif isinstance(update, CreateBoardOperation):
+            if update.column_id not in card_ids_by_column:
+                raise HTTPException(status_code=422, detail="AI referenced an unknown column.")
+            position = len(card_ids_by_column[update.column_id]) if update.position is None else update.position
+            if position > len(card_ids_by_column[update.column_id]):
+                raise HTTPException(status_code=422, detail="AI card position is out of range.")
+            card_ids_by_column[update.column_id].insert(position, f"ai:{len(updates)}")
+        elif isinstance(update, EditBoardOperation):
+            card = get_card(connection, board_id, update.card_id)
+            if card is None:
+                raise HTTPException(status_code=422, detail="AI referenced an unknown card.")
+        elif isinstance(update, MoveBoardOperation):
+            card = get_card(connection, board_id, update.card_id)
+            if card is None:
+                raise HTTPException(status_code=422, detail="AI referenced an unknown card.")
+            if update.column_id not in card_ids_by_column:
+                raise HTTPException(status_code=422, detail="AI referenced an unknown column.")
+            source_column_id = card["column_id"]
+            source_ids = card_ids_by_column[source_column_id]
+            if update.card_id not in source_ids:
+                raise HTTPException(status_code=422, detail="AI card is not in its source column.")
+            if update.position > len(card_ids_by_column[update.column_id]) - (1 if source_column_id == update.column_id else 0):
+                raise HTTPException(status_code=422, detail="AI card position is out of range.")
+            source_ids.remove(update.card_id)
+            card_ids_by_column[update.column_id].insert(update.position, update.card_id)
+
+    return card_ids_by_column
+
+
+def apply_board_updates(
+    connection: sqlite3.Connection,
+    board_id: str,
+    updates: list,
+) -> None:
+    validate_board_updates(connection, board_id, updates)
+
+    with connection:
+        for update in updates:
+            if isinstance(update, RenameBoardOperation):
+                connection.execute(
+                    "UPDATE columns SET title = ? WHERE id = ? AND board_id = ?",
+                    (update.title, update.column_id, board_id),
+                )
+            elif isinstance(update, CreateBoardOperation):
+                card_ids = get_column_card_ids(connection, update.column_id)
+                position = len(card_ids) if update.position is None else update.position
+                card_id = str(uuid4())
+                connection.execute(
+                    """
+                    INSERT INTO cards (id, column_id, title, details, position)
+                    VALUES (?, ?, ?, ?, ?)
+                    """,
+                    (card_id, update.column_id, update.title, update.details, len(card_ids)),
+                )
+                card_ids.insert(position, card_id)
+                set_column_card_order(connection, update.column_id, card_ids)
+            elif isinstance(update, EditBoardOperation):
+                card = get_card(connection, board_id, update.card_id)
+                title = card["title"] if update.title is None else update.title
+                details = card["details"] if update.details is None else update.details
+                connection.execute(
+                    "UPDATE cards SET title = ?, details = ? WHERE id = ?",
+                    (title, details, update.card_id),
+                )
+            elif isinstance(update, MoveBoardOperation):
+                card = get_card(connection, board_id, update.card_id)
+                source_column_id = card["column_id"]
+                source_ids = get_column_card_ids(connection, source_column_id)
+                source_ids.remove(update.card_id)
+
+                if source_column_id == update.column_id:
+                    source_ids.insert(update.position, update.card_id)
+                    set_column_card_order(connection, source_column_id, source_ids)
+                else:
+                    target_ids = get_column_card_ids(connection, update.column_id)
+                    target_ids.insert(update.position, update.card_id)
+                    connection.execute(
+                        "UPDATE cards SET column_id = ? WHERE id = ?",
+                        (update.column_id, update.card_id),
+                    )
+                    set_column_card_order(connection, source_column_id, source_ids)
+                    set_column_card_order(connection, update.column_id, target_ids)
+
+
 @router.get("/", response_class=FileResponse)
 async def root() -> FileResponse:
     return FileResponse(static_dir / "index.html")
@@ -154,14 +264,36 @@ async def status() -> dict[str, str]:
 
 
 @router.post("/api/chat", response_model=ChatResponse)
-async def chat(request: ChatRequest) -> ChatResponse:
+async def chat(
+    request: ChatRequest,
+    connection: sqlite3.Connection = Depends(get_db),
+) -> ChatResponse:
+    board_id = require_demo_board_id(connection)
+    board = build_board_response(connection, board_id)
+    history = [message.model_dump(by_alias=True) for message in request.history]
     try:
-        response = await chat_completion(request.prompt)
+        ai_response = await chat_completion(
+            request.prompt,
+            board=board.model_dump(by_alias=True),
+            history=history,
+        )
     except OpenRouterConfigurationError as error:
         raise HTTPException(status_code=503, detail=str(error)) from error
     except OpenRouterUpstreamError as error:
         raise HTTPException(status_code=502, detail=str(error)) from error
-    return ChatResponse(response=response)
+
+    if ai_response.board_updates:
+        try:
+            apply_board_updates(connection, board_id, ai_response.board_updates)
+        except HTTPException:
+            raise
+        updated_board = build_board_response(connection, board_id)
+        return ChatResponse(
+            response=ai_response.response,
+            board=updated_board,
+            board_updated=True,
+        )
+    return ChatResponse(response=ai_response.response)
 
 
 @router.get("/api/board", response_model=BoardResponse)

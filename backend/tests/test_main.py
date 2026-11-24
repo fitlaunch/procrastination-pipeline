@@ -6,9 +6,17 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
+import app.main as main_module
 from app.database import connect
 from app.main import create_app
 from app.openrouter import OpenRouterUpstreamError, chat_completion
+from app.schemas import (
+    AIChatResponse,
+    CreateBoardOperation,
+    EditBoardOperation,
+    MoveBoardOperation,
+    RenameBoardOperation,
+)
 
 
 @pytest.fixture
@@ -62,16 +70,33 @@ def test_chat_completion_prompt_and_response(monkeypatch) -> None:
         assert request.url.path == "/api/v1/chat/completions"
         payload = json.loads(request.content)
         assert payload["model"] == "openai/gpt-oss-120b"
-        assert payload["messages"] == [{"role": "user", "content": "2+2"}]
+        assert payload["messages"][-1] == {"role": "user", "content": "2+2"}
+        assert "response_format" in payload
         return httpx.Response(
             200,
-            json={"choices": [{"message": {"content": "4"}}]},
+            json={
+                "choices": [
+                    {
+                        "message": {
+                            "content": '{"response":"4","board_updates":[]}'
+                        }
+                    }
+                ]
+            },
         )
 
     transport = httpx.MockTransport(handler)
-    result = asyncio.run(chat_completion("2+2", transport=transport))
+    result = asyncio.run(
+        chat_completion(
+            "2+2",
+            board={"columns": [], "cards": {}},
+            history=[{"role": "user", "content": "Previous question"}],
+            transport=transport,
+        )
+    )
 
-    assert result == "4"
+    assert result.response == "4"
+    assert result.board_updates == []
 
 
 def test_chat_completion_handles_upstream_failure(monkeypatch) -> None:
@@ -85,6 +110,112 @@ def test_chat_completion_handles_upstream_failure(monkeypatch) -> None:
         asyncio.run(chat_completion("2+2", transport=transport))
 
     assert "status 503" in str(error.value)
+
+
+def test_chat_applies_valid_board_updates(client, monkeypatch) -> None:
+    board = client.get("/api/board").json()
+    discovery_id = column_by_title(board, "Discovery")["id"]
+    backlog_id = column_by_title(board, "Backlog")["id"]
+    card_id = card_id_by_title(board, "Align roadmap themes")
+
+    async def fake_chat_completion(prompt, *, board, history):
+        assert prompt == "Update my board"
+        assert board["columns"]
+        assert history == [{"role": "user", "content": "Earlier request"}]
+        return AIChatResponse(
+            response="Updated the board.",
+            board_updates=[
+                RenameBoardOperation(
+                    operation="rename_column",
+                    column_id=discovery_id,
+                    title="Research",
+                ),
+                CreateBoardOperation(
+                    operation="create_card",
+                    column_id=backlog_id,
+                    title="AI created card",
+                    details="Created by AI",
+                    position=0,
+                ),
+                EditBoardOperation(
+                    operation="edit_card",
+                    card_id=card_id,
+                    details="Updated by AI",
+                ),
+                MoveBoardOperation(
+                    operation="move_card",
+                    card_id=card_id,
+                    column_id=discovery_id,
+                    position=0,
+                ),
+            ],
+        )
+
+    monkeypatch.setattr(main_module, "chat_completion", fake_chat_completion)
+
+    response = client.post(
+        "/api/chat",
+        json={
+            "prompt": "Update my board",
+            "history": [{"role": "user", "content": "Earlier request"}],
+        },
+    )
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["boardUpdated"] is True
+    updated_board = payload["board"]
+    assert column_by_title(updated_board, "Research")["id"] == discovery_id
+    assert updated_board["cards"][card_id]["details"] == "Updated by AI"
+    assert column_by_title(updated_board, "Research")["cardIds"][0] == card_id
+    assert any(card["title"] == "AI created card" for card in updated_board["cards"].values())
+
+
+def test_chat_only_response_does_not_change_board(client, monkeypatch) -> None:
+    before = client.get("/api/board").json()
+
+    async def fake_chat_completion(prompt, *, board, history):
+        return AIChatResponse(response="No board changes.", board_updates=[])
+
+    monkeypatch.setattr(main_module, "chat_completion", fake_chat_completion)
+
+    response = client.post("/api/chat", json={"prompt": "What is the board status?"})
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "response": "No board changes.",
+        "board": None,
+        "boardUpdated": False,
+    }
+    assert client.get("/api/board").json() == before
+
+
+def test_invalid_ai_operation_does_not_change_board(client, monkeypatch) -> None:
+    before = client.get("/api/board").json()
+
+    async def fake_chat_completion(prompt, *, board, history):
+        return AIChatResponse(
+            response="Attempted invalid updates.",
+            board_updates=[
+                RenameBoardOperation(
+                    operation="rename_column",
+                    column_id="missing",
+                    title="Wrong",
+                ),
+                CreateBoardOperation(
+                    operation="create_card",
+                    column_id="missing",
+                    title="Should not exist",
+                ),
+            ],
+        )
+
+    monkeypatch.setattr(main_module, "chat_completion", fake_chat_completion)
+
+    response = client.post("/api/chat", json={"prompt": "Make invalid changes"})
+
+    assert response.status_code == 422
+    assert client.get("/api/board").json() == before
 
 
 def test_database_is_created_and_seeded(database_path, client) -> None:

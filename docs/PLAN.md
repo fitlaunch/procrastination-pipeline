@@ -162,11 +162,11 @@ Success criteria:
 
 ## Part 9: AI board operations
 
-- [ ] Send the current Kanban JSON with each user's question.
-- [ ] Include conversation history in the AI request.
-- [ ] Request Structured Outputs containing a response and optional board updates.
-- [ ] Validate structured AI output before applying it.
-- [ ] Apply supported create, edit, rename, and move operations through the backend.
+- [x] Send the current Kanban JSON with each user's question.
+- [x] Include conversation history in the AI request.
+- [x] Request Structured Outputs containing a response and optional board updates.
+- [x] Validate structured AI output before applying it.
+- [x] Apply supported create, edit, rename, and move operations through the backend.
 
 Tests:
 - Unit tests for prompt context and structured response parsing.
