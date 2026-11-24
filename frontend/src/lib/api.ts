@@ -1,5 +1,16 @@
 import type { BoardData, Card } from "@/lib/kanban";
 
+export type ChatMessage = {
+  role: "user" | "assistant";
+  content: string;
+};
+
+export type ChatResult = {
+  response: string;
+  board: BoardData | null;
+  boardUpdated: boolean;
+};
+
 const request = async (
   path: string,
   init?: RequestInit
@@ -39,6 +50,12 @@ const sendJson = (path: string, method: string, body: unknown) =>
 
 export const getBoard = async (): Promise<BoardData> =>
   (await request("/api/board")).json() as Promise<BoardData>;
+
+export const sendChat = async (
+  prompt: string,
+  history: ChatMessage[]
+): Promise<ChatResult> =>
+  (await sendJson("/api/chat", "POST", { prompt, history })).json() as Promise<ChatResult>;
 
 export const renameColumn = async (columnId: string, title: string) => {
   await sendJson(`/api/columns/${encodeURIComponent(columnId)}`, "PUT", {

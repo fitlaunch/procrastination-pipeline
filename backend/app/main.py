@@ -245,12 +245,14 @@ def apply_board_updates(
                 else:
                     target_ids = get_column_card_ids(connection, update.column_id)
                     target_ids.insert(update.position, update.card_id)
+                    set_column_card_order(
+                        connection, update.column_id, target_ids
+                    )
                     connection.execute(
-                        "UPDATE cards SET column_id = ? WHERE id = ?",
-                        (update.column_id, update.card_id),
+                        "UPDATE cards SET column_id = ?, position = ? WHERE id = ?",
+                        (update.column_id, update.position, update.card_id),
                     )
                     set_column_card_order(connection, source_column_id, source_ids)
-                    set_column_card_order(connection, update.column_id, target_ids)
 
 
 @router.get("/", response_class=FileResponse)

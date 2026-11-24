@@ -32,21 +32,24 @@ const dragCardToColumn = async (
   }
   const card = page.getByTestId(`card-${cardId}`);
   const targetColumnElement = page.getByTestId(`column-${targetColumn.id}`);
+  const dropTarget = targetColumn.cardIds[0]
+    ? page.getByTestId(`card-${targetColumn.cardIds[0]}`)
+    : targetColumnElement;
   await card.scrollIntoViewIfNeeded();
   const cardBox = await card.boundingBox();
-  const columnBox = await targetColumnElement.boundingBox();
-  if (!cardBox || !columnBox) {
+  const dropTargetBox = await dropTarget.boundingBox();
+  if (!cardBox || !dropTargetBox) {
     throw new Error("Unable to resolve drag coordinates.");
   }
 
   await page.mouse.move(
-    cardBox.x + cardBox.width * 0.9,
+    cardBox.x + cardBox.width / 2,
     cardBox.y + cardBox.height / 2
   );
   await page.mouse.down();
   await page.mouse.move(
-    columnBox.x + 10,
-    columnBox.y + 120,
+    dropTargetBox.x + dropTargetBox.width / 2,
+    dropTargetBox.y + dropTargetBox.height / 2,
     { steps: 12 }
   );
   await page.mouse.up();
@@ -104,6 +107,196 @@ test("loads the kanban board", async ({ page }) => {
   await signIn(page);
   await expect(page.getByRole("heading", { name: "Kanban Studio" })).toBeVisible();
   await expect(page.locator('[data-testid^="column-"]')).toHaveCount(5);
+});
+
+test("supports chat-only responses without changing the board", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await signIn(page);
+  const before = await fetchBoard(page);
+  const chatRequests: { prompt: string; history: unknown[] }[] = [];
+
+  await page.route("**/api/chat", async (route) => {
+    chatRequests.push(route.request().postDataJSON());
+    await route.fulfill({
+      json: {
+        response: "Your next focus is reviewing the roadmap.",
+        board: null,
+        boardUpdated: false,
+      },
+    });
+  });
+
+  const prompt = page.getByLabel("Message the AI assistant");
+  await prompt.fill("What should I focus on?");
+  await page.getByRole("button", { name: "Send message" }).click();
+  await expect(page.getByText("Your next focus is reviewing the roadmap.")).toBeVisible();
+
+  await prompt.fill("Anything else?");
+  await page.getByRole("button", { name: "Send message" }).click();
+  await expect(page.getByText("Your next focus is reviewing the roadmap.")).toHaveCount(2);
+  expect(chatRequests).toEqual([
+    { prompt: "What should I focus on?", history: [] },
+    {
+      prompt: "Anything else?",
+      history: [
+        { role: "user", content: "What should I focus on?" },
+        { role: "assistant", content: "Your next focus is reviewing the roadmap." },
+      ],
+    },
+  ]);
+  expect(await fetchBoard(page)).toEqual(before);
+});
+
+test("starts and restores chats from the recent chat list", async ({ page }) => {
+  await page.goto("/");
+  await signIn(page);
+  let responseNumber = 0;
+  await page.route("**/api/chat", async (route) => {
+    responseNumber += 1;
+    await route.fulfill({
+      json: {
+        response: `Answer ${responseNumber}.`,
+        board: null,
+        boardUpdated: false,
+      },
+    });
+  });
+
+  const prompt = page.getByLabel("Message the AI assistant");
+  await prompt.fill("First saved conversation");
+  await page.getByRole("button", { name: "Send message" }).click();
+  await expect(page.getByText("Answer 1.")).toBeVisible();
+
+  await page.getByRole("button", { name: "Start a new chat" }).click();
+  await expect(page.getByText("Answer 1.")).toHaveCount(0);
+  await prompt.fill("Second saved conversation");
+  await page.getByRole("button", { name: "Send message" }).click();
+  await expect(page.getByText("Answer 2.")).toBeVisible();
+
+  const recentChats = page.getByRole("navigation", { name: "Recent chats" });
+  await recentChats.getByRole("button", { name: "First saved conversation" }).click();
+  await expect(page.getByText("Answer 1.")).toBeVisible();
+
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Kanban Studio" })).toBeVisible();
+  const restoredChats = page.getByRole("navigation", { name: "Recent chats" });
+  await restoredChats.getByRole("button", { name: "Second saved conversation" }).click();
+  await expect(page.getByText("Answer 2.")).toBeVisible();
+  await restoredChats.getByRole("button", { name: "First saved conversation" }).click();
+  await expect(page.getByText("Answer 1.")).toBeVisible();
+});
+
+test("sizes the chat beside the board on laptops and below it on smaller screens", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1400, height: 900 });
+  await page.goto("/");
+  await signIn(page);
+
+  const board = page.getByRole("region", { name: "Kanban board" });
+  const chat = page.getByRole("complementary", { name: "AI chat" });
+  const boardBox = await board.boundingBox();
+  const chatBox = await chat.boundingBox();
+  const columnBox = await page.locator('[data-testid^="column-"]').first().boundingBox();
+  if (!boardBox || !chatBox || !columnBox) {
+    throw new Error("Unable to resolve responsive layout bounds.");
+  }
+  expect(Math.abs(boardBox.y - chatBox.y)).toBeLessThan(4);
+  expect(chatBox.x).toBeGreaterThan(boardBox.x + boardBox.width);
+  expect(chatBox.width).toBeGreaterThan(columnBox.width * 1.8);
+
+  await page.setViewportSize({ width: 1100, height: 900 });
+  const narrowBoardBox = await board.boundingBox();
+  const narrowChatBox = await chat.boundingBox();
+  if (!narrowBoardBox || !narrowChatBox) {
+    throw new Error("Unable to resolve stacked responsive layout bounds.");
+  }
+  expect(narrowChatBox.y).toBeGreaterThan(narrowBoardBox.y + narrowBoardBox.height);
+});
+
+test("refreshes the board after AI creates, edits, renames, and moves cards", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await signIn(page);
+  const updatedBoard = structuredClone(await fetchBoard(page));
+  const sourceColumn = updatedBoard.columns[0];
+  const renamedColumn = updatedBoard.columns[1];
+  const targetColumn = updatedBoard.columns[2];
+  const editedCardId = sourceColumn.cardIds.shift();
+  if (!editedCardId) {
+    throw new Error("The source column has no card to update.");
+  }
+  updatedBoard.cards[editedCardId].title = "AI updated roadmap card";
+  updatedBoard.cards[editedCardId].details = "Updated by the AI assistant.";
+  targetColumn.cardIds.push(editedCardId);
+  renamedColumn.title = "AI Research";
+
+  const createdCardId = `ai-created-${Date.now()}`;
+  updatedBoard.cards[createdCardId] = {
+    id: createdCardId,
+    title: "AI created card",
+    details: "Created by the AI assistant.",
+  };
+  sourceColumn.cardIds.unshift(createdCardId);
+
+  let chatCompleted = false;
+  await page.route("**/api/chat", async (route) => {
+    chatCompleted = true;
+    await route.fulfill({
+      json: {
+        response: "I created, updated, renamed, and moved cards.",
+        board: updatedBoard,
+        boardUpdated: true,
+      },
+    });
+  });
+  await page.route("**/api/board", async (route) => {
+    if (chatCompleted) {
+      await route.fulfill({ json: updatedBoard });
+      return;
+    }
+    await route.continue();
+  });
+
+  await page.getByLabel("Message the AI assistant").fill("Update my board");
+  await page.getByRole("button", { name: "Send message" }).click();
+
+  await expect(page.getByText("AI updated roadmap card")).toBeVisible();
+  await expect(page.getByText("AI created card")).toBeVisible();
+  await expect(
+    page.getByTestId(`column-${renamedColumn.id}`).getByLabel("Column title")
+  ).toHaveValue("AI Research");
+  await expect(
+    page.getByTestId(`column-${targetColumn.id}`).getByTestId(`card-${editedCardId}`)
+  ).toBeVisible();
+  await expect(
+    page.getByText("I created, updated, renamed, and moved cards.")
+  ).toBeVisible();
+});
+
+test("shows AI chat request errors", async ({ page }) => {
+  await page.goto("/");
+  await signIn(page);
+  await page.route("**/api/chat", async (route) => {
+    await route.fulfill({
+      status: 502,
+      contentType: "application/json",
+      body: JSON.stringify({ detail: "OpenRouter is unavailable." }),
+    });
+  });
+
+  await page.getByLabel("Message the AI assistant").fill("Please help");
+  await page.getByRole("button", { name: "Send message" }).click();
+
+  await expect(
+    page.getByRole("complementary", { name: "AI chat" }).getByRole("alert")
+  ).toHaveText("OpenRouter is unavailable.");
+  await expect(page.getByLabel("Message the AI assistant")).toHaveValue(
+    "Please help"
+  );
 });
 
 test("adds a card to a column", async ({ page }) => {

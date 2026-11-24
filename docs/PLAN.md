@@ -148,6 +148,7 @@ Success criteria:
 - [x] Add server configuration for `OPENROUTER_API_KEY`.
 - [x] Use `openai/gpt-oss-120b`.
 - [x] Use the hardcoded OpenRouter base URL `https://openrouter.ai/api/v1` for now.
+- [x] Bound each OpenRouter request with an overall timeout and explicit error.
 - [x] Add `POST /api/chat` as the minimal backend OpenRouter connectivity route.
 - [x] Add safe handling for missing configuration and upstream failures.
 - [x] Do not mock or substitute responses before sending a request to OpenRouter.
@@ -167,6 +168,8 @@ Success criteria:
 - [x] Request Structured Outputs containing a response and optional board updates.
 - [x] Validate structured AI output before applying it.
 - [x] Apply supported create, edit, rename, and move operations through the backend.
+- [x] Instruct the AI to map visible card and column titles to board IDs and emit operations for requested changes.
+- [x] Preserve unique card ordering when applying AI moves into occupied columns.
 
 Tests:
 - Unit tests for prompt context and structured response parsing.
@@ -174,6 +177,7 @@ Tests:
 - Tests for invalid or partial AI operations.
 - Tests proving no board change occurs for a chat-only response.
 - Live or mocked integration tests for tool-free chat and board updates.
+- [x] Live OpenRouter test moving a seeded card into an occupied column.
 
 Success criteria:
 - The AI returns the required structured shape.
@@ -182,21 +186,25 @@ Success criteria:
 
 ## Part 10: AI chat sidebar
 
-- [ ] Add a beautiful responsive chat sidebar to the existing layout.
-- [ ] Display user and assistant messages.
-- [ ] Submit questions to the backend with conversation history.
-- [ ] Show loading and error states.
-- [ ] Refresh the Kanban when a valid structured board update is returned.
-- [ ] Keep chat behavior consistent with the local MVP and color scheme.
+- [x] Add a responsive chat sidebar to the existing layout.
+- [x] Display user and assistant messages.
+- [x] Submit questions to the backend with conversation history.
+- [x] Show loading and error states.
+- [x] Refresh the Kanban when a valid structured board update is returned.
+- [x] Allow starting a new chat and switching among the 20 most recent browser-saved chats.
+- [x] Show the AI panel beside the five status columns on laptop-width screens, at approximately two columns wide, and stack it below on smaller screens.
+- [x] Keep chat behavior consistent with the local MVP and color scheme.
 
 Tests:
-- Component tests for message rendering and submission states.
-- E2E tests for chat-only responses.
-- E2E tests for AI-driven card creation, editing, renaming, and moves.
-- E2E test for error handling.
+- [x] Component tests for message rendering and submission states.
+- [x] Component and E2E coverage for new chats, recent chat selection, persistence, and history limit.
+- [x] E2E coverage for laptop and narrow-screen layout.
+- [x] E2E tests for chat-only responses.
+- [x] E2E tests for AI-driven card creation, editing, renaming, and moves.
+- [x] E2E test for error handling.
 
 Success criteria:
-- The sidebar is usable without breaking the board layout.
-- Chat responses render reliably.
-- AI board updates automatically refresh the visible Kanban.
-- Full unit, integration, and browser suites pass.
+- [x] The sidebar is usable without breaking the board layout.
+- [x] Chat responses render reliably.
+- [x] AI board updates automatically refresh the visible Kanban.
+- [x] Full unit, integration, and browser suites pass.

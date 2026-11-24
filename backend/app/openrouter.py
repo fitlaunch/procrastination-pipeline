@@ -1,3 +1,4 @@
+import asyncio
 import os
 import json
 
@@ -9,6 +10,7 @@ from app.schemas import AIChatResponse
 
 OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
 OPENROUTER_MODEL = "openai/gpt-oss-120b"
+OPENROUTER_TOTAL_TIMEOUT_SECONDS = 60.0
 
 
 class OpenRouterConfigurationError(RuntimeError):
@@ -35,7 +37,14 @@ async def chat_completion(
     context = (
         "You manage the user's Kanban board. "
         "Return only the requested JSON object. "
-        "Use board_updates only for supported board changes."
+        "Treat card and column IDs in the current board JSON as authoritative. "
+        "Match requested items by their visible titles, then use their IDs. "
+        "For a requested board change, include the matching operation in "
+        "board_updates and do not claim the change was made unless it is included. "
+        "For a move, provide the card ID, target column ID, and a valid zero-based "
+        "position; use the target column's current card count to append. "
+        "If the requested card or column is ambiguous, ask for clarification "
+        "without making changes."
     )
     if board is not None:
         context += f"\nCurrent board JSON:\n{json.dumps(board, ensure_ascii=False)}"
@@ -111,27 +120,38 @@ async def chat_completion(
         },
     }
 
-    async with httpx.AsyncClient(
-        base_url=OPENROUTER_BASE_URL,
-        transport=transport,
-        timeout=30.0,
-    ) as client:
-        try:
-            response = await client.post(
-                "/chat/completions",
-                headers={
-                    "Authorization": f"Bearer {api_key}",
-                },
-                json={
-                    "model": OPENROUTER_MODEL,
-                    "messages": messages,
-                    "response_format": response_format,
-                },
-            )
-        except httpx.HTTPError as error:
-            raise OpenRouterUpstreamError(
-                "OpenRouter request failed."
-            ) from error
+    try:
+        async with asyncio.timeout(OPENROUTER_TOTAL_TIMEOUT_SECONDS):
+            async with httpx.AsyncClient(
+                base_url=OPENROUTER_BASE_URL,
+                transport=transport,
+                timeout=30.0,
+            ) as client:
+                try:
+                    response = await client.post(
+                        "/chat/completions",
+                        headers={
+                            "Authorization": f"Bearer {api_key}",
+                        },
+                        json={
+                            "model": OPENROUTER_MODEL,
+                            "messages": messages,
+                            "response_format": response_format,
+                        },
+                    )
+                except httpx.TimeoutException as error:
+                    raise OpenRouterUpstreamError(
+                        "OpenRouter request timed out."
+                    ) from error
+                except httpx.HTTPError as error:
+                    raise OpenRouterUpstreamError(
+                        "OpenRouter request failed."
+                    ) from error
+    except TimeoutError as error:
+        raise OpenRouterUpstreamError(
+            "OpenRouter request exceeded the "
+            f"{OPENROUTER_TOTAL_TIMEOUT_SECONDS:g}-second time limit."
+        ) from error
 
     if response.status_code >= 400:
         raise OpenRouterUpstreamError(

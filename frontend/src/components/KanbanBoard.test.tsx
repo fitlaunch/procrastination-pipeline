@@ -8,6 +8,7 @@ import {
   getBoard,
   moveCard,
   renameColumn,
+  sendChat,
   updateCard,
 } from "@/lib/api";
 import { initialData } from "@/lib/kanban";
@@ -18,6 +19,7 @@ vi.mock("@/lib/api", () => ({
   getBoard: vi.fn(),
   moveCard: vi.fn(),
   renameColumn: vi.fn(),
+  sendChat: vi.fn(),
   updateCard: vi.fn(),
 }));
 
@@ -34,6 +36,11 @@ beforeEach(() => {
   vi.mocked(deleteCard).mockResolvedValue(undefined);
   vi.mocked(moveCard).mockResolvedValue(undefined);
   vi.mocked(renameColumn).mockResolvedValue(undefined);
+  vi.mocked(sendChat).mockResolvedValue({
+    response: "Done.",
+    board: null,
+    boardUpdated: false,
+  });
   vi.mocked(updateCard).mockImplementation(async (id, title, details) => ({
     id,
     title,
@@ -137,5 +144,28 @@ describe("KanbanBoard", () => {
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Card save failed");
     expect(within(column).getByPlaceholderText("Card title")).toHaveValue("Unsaved");
+  });
+
+  it("reloads the board after an AI operation", async () => {
+    const updatedBoard = structuredClone(initialData);
+    updatedBoard.cards["card-1"].title = "AI updated roadmap";
+    vi.mocked(getBoard)
+      .mockResolvedValueOnce(structuredClone(initialData))
+      .mockResolvedValueOnce(updatedBoard);
+    vi.mocked(sendChat).mockResolvedValueOnce({
+      response: "I updated the roadmap card.",
+      board: updatedBoard,
+      boardUpdated: true,
+    });
+    render(<KanbanBoard />);
+
+    await userEvent.type(
+      await screen.findByLabelText("Message the AI assistant"),
+      "Update the roadmap"
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Send message" }));
+
+    expect(await screen.findByText("AI updated roadmap")).toBeInTheDocument();
+    expect(getBoard).toHaveBeenCalledTimes(2);
   });
 });

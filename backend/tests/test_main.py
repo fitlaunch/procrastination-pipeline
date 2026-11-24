@@ -7,6 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 import app.main as main_module
+import app.openrouter as openrouter_module
 from app.database import connect
 from app.main import create_app
 from app.openrouter import OpenRouterUpstreamError, chat_completion
@@ -112,6 +113,34 @@ def test_chat_completion_handles_upstream_failure(monkeypatch) -> None:
     assert "status 503" in str(error.value)
 
 
+def test_chat_completion_has_a_total_timeout(monkeypatch) -> None:
+    monkeypatch.setenv("OPENROUTER_API_KEY", "test-key")
+    monkeypatch.setattr(openrouter_module, "OPENROUTER_TOTAL_TIMEOUT_SECONDS", 0.01)
+
+    async def handler(request: httpx.Request) -> httpx.Response:
+        await asyncio.sleep(0.05)
+        return httpx.Response(
+            200,
+            json={
+                "choices": [
+                    {
+                        "message": {
+                            "content": '{"response":"Done","board_updates":[]}'
+                        }
+                    }
+                ]
+            },
+        )
+
+    with pytest.raises(OpenRouterUpstreamError, match="0.01-second time limit"):
+        asyncio.run(
+            chat_completion(
+                "Move a card",
+                transport=httpx.MockTransport(handler),
+            )
+        )
+
+
 def test_chat_applies_valid_board_updates(client, monkeypatch) -> None:
     board = client.get("/api/board").json()
     discovery_id = column_by_title(board, "Discovery")["id"]
@@ -169,6 +198,35 @@ def test_chat_applies_valid_board_updates(client, monkeypatch) -> None:
     assert updated_board["cards"][card_id]["details"] == "Updated by AI"
     assert column_by_title(updated_board, "Research")["cardIds"][0] == card_id
     assert any(card["title"] == "AI created card" for card in updated_board["cards"].values())
+
+
+def test_ai_move_inserts_before_existing_destination_cards(client, monkeypatch) -> None:
+    board = client.get("/api/board").json()
+    backlog = column_by_title(board, "Backlog")
+    discovery = column_by_title(board, "Discovery")
+    card_id = backlog["cardIds"][0]
+
+    async def fake_chat_completion(prompt, *, board, history):
+        return AIChatResponse(
+            response="Moved the card to Discovery.",
+            board_updates=[
+                MoveBoardOperation(
+                    operation="move_card",
+                    card_id=card_id,
+                    column_id=discovery["id"],
+                    position=0,
+                )
+            ],
+        )
+
+    monkeypatch.setattr(main_module, "chat_completion", fake_chat_completion)
+
+    response = client.post("/api/chat", json={"prompt": "Move the first card"})
+
+    assert response.status_code == 200
+    updated_board = response.json()["board"]
+    assert column_by_title(updated_board, "Discovery")["cardIds"][0] == card_id
+    assert card_id not in column_by_title(updated_board, "Backlog")["cardIds"]
 
 
 def test_chat_only_response_does_not_change_board(client, monkeypatch) -> None:
