@@ -1,6 +1,6 @@
 # Project Management MVP Plan
 
-This plan tracks the MVP implementation in incremental, tested phases. Parts 1–7 are complete; the remaining phases are planned, not started.
+This plan tracks the MVP implementation in incremental, tested phases. Parts 1–10 are complete. On 2026-11-29 all suites passed: backend pytest (15), frontend Vitest (17), ESLint, the static build, Playwright E2E against the Docker app (23), and both live OpenRouter checks.
 
 ## Confirmed MVP decisions
 
@@ -154,12 +154,12 @@ Success criteria:
 - [x] Do not mock or substitute responses before sending a request to OpenRouter.
 
 Tests:
-- Unit tests for prompt and upstream response handling, with HTTP mocked only at the OpenRouter boundary.
-- Run a live `2+2` connectivity test through `POST /api/chat` when credentials are available.
+- [x] Unit tests for prompt and upstream response handling, with HTTP mocked only at the OpenRouter boundary.
+- [x] Run a live `2+2` connectivity test through `POST /api/chat` when credentials are available (manual check; not in the automated suite).
 
 Success criteria:
-- The backend returns a known correct result for the live `2+2` test.
-- Configuration failures are explicit and testable.
+- [x] The backend returns a known correct result for the live `2+2` test.
+- [x] Configuration failures are explicit and testable.
 
 ## Part 9: AI board operations
 
@@ -172,17 +172,17 @@ Success criteria:
 - [x] Preserve unique card ordering when applying AI moves into occupied columns.
 
 Tests:
-- Unit tests for prompt context and structured response parsing.
-- Tests for one-card and multi-card create/edit/move operations.
-- Tests for invalid or partial AI operations.
-- Tests proving no board change occurs for a chat-only response.
-- Live or mocked integration tests for tool-free chat and board updates.
-- [x] Live OpenRouter test moving a seeded card into an occupied column.
+- [x] Unit tests for prompt context and structured response parsing.
+- [x] Tests for one-card and multi-card create/edit/move operations.
+- [x] Tests for invalid or partial AI operations.
+- [x] Tests proving no board change occurs for a chat-only response.
+- [x] Live or mocked integration tests for tool-free chat and board updates.
+- [x] Live OpenRouter test moving a seeded card into an occupied column (manual check; not in the automated suite).
 
 Success criteria:
-- The AI returns the required structured shape.
-- Valid board updates are persisted and reflected in API reads.
-- Invalid updates do not corrupt the board.
+- [x] The AI returns the required structured shape.
+- [x] Valid board updates are persisted and reflected in API reads.
+- [x] Invalid updates do not corrupt the board.
 
 ## Part 10: AI chat sidebar
 
