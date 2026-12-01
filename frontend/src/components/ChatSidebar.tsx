@@ -23,10 +23,19 @@ type ChatConversation = {
 };
 
 type ChatSidebarProps = {
+  boardId: string;
   onBoardUpdated: () => Promise<void>;
 };
 
-export const CHAT_STORAGE_KEY = "pm-ai-chats";
+export const CHAT_STORAGE_PREFIX = "pm-ai-chats:";
+
+export const chatStorageKey = (boardId: string) => `${CHAT_STORAGE_PREFIX}${boardId}`;
+
+export const clearSavedChats = () => {
+  Object.keys(localStorage)
+    .filter((key) => key.startsWith(CHAT_STORAGE_PREFIX))
+    .forEach((key) => localStorage.removeItem(key));
+};
 const MAX_RECENT_CHATS = 20;
 const MAX_HISTORY_MESSAGES = 20;
 
@@ -65,7 +74,7 @@ const createChatId = () =>
 const createChatTitle = (message: string) =>
   message.length > 48 ? `${message.slice(0, 48)}...` : message;
 
-export const ChatSidebar = ({ onBoardUpdated }: ChatSidebarProps) => {
+export const ChatSidebar = ({ boardId, onBoardUpdated }: ChatSidebarProps) => {
   const [chats, setChats] = useState<ChatConversation[]>([]);
   const [activeChatId, setActiveChatId] = useState<string | null>(null);
   const [prompt, setPrompt] = useState("");
@@ -76,7 +85,7 @@ export const ChatSidebar = ({ onBoardUpdated }: ChatSidebarProps) => {
 
   useEffect(() => {
     try {
-      const savedChats = window.localStorage.getItem(CHAT_STORAGE_KEY);
+      const savedChats = window.localStorage.getItem(chatStorageKey(boardId));
       if (savedChats) {
         const parsed: unknown = JSON.parse(savedChats);
         if (!Array.isArray(parsed) || !parsed.every(isChatConversation)) {
@@ -91,18 +100,18 @@ export const ChatSidebar = ({ onBoardUpdated }: ChatSidebarProps) => {
     } finally {
       setHistoryLoaded(true);
     }
-  }, []);
+  }, [boardId]);
 
   useEffect(() => {
     if (!historyLoaded || storageError) {
       return;
     }
     try {
-      window.localStorage.setItem(CHAT_STORAGE_KEY, JSON.stringify(chats));
+      window.localStorage.setItem(chatStorageKey(boardId), JSON.stringify(chats));
     } catch {
       setStorageError("Unable to save chats in this browser.");
     }
-  }, [chats, historyLoaded, storageError]);
+  }, [boardId, chats, historyLoaded, storageError]);
 
   const activeChat = chats.find((chat) => chat.id === activeChatId);
 
@@ -153,6 +162,7 @@ export const ChatSidebar = ({ onBoardUpdated }: ChatSidebarProps) => {
 
     try {
       const result = await sendChat(
+        boardId,
         message,
         conversation.history.slice(-MAX_HISTORY_MESSAGES)
       );
@@ -192,7 +202,7 @@ export const ChatSidebar = ({ onBoardUpdated }: ChatSidebarProps) => {
   return (
     <aside
       aria-labelledby="ai-chat-title"
-      className="flex min-h-[480px] flex-col overflow-hidden rounded-2xl border border-[var(--stroke)] bg-white shadow-[var(--shadow)] xl:sticky xl:top-6 xl:h-[calc(100vh-3rem)] xl:min-h-[560px]"
+      className="flex min-h-[480px] flex-col overflow-hidden rounded-2xl border border-[var(--stroke)] bg-[var(--surface-strong)] shadow-[var(--shadow)] xl:sticky xl:top-6 xl:h-[calc(100vh-3rem)] xl:min-h-[560px]"
     >
       <header className="flex items-center justify-between gap-3 border-b border-[var(--stroke)] px-5 py-4">
         <div className="flex items-center gap-3">
@@ -202,7 +212,7 @@ export const ChatSidebar = ({ onBoardUpdated }: ChatSidebarProps) => {
           <div>
             <h2
               id="ai-chat-title"
-              className="font-display text-xl font-semibold text-[var(--navy-dark)]"
+              className="font-display text-xl font-semibold text-[var(--text-primary)]"
             >
               AI chat
             </h2>
@@ -213,7 +223,7 @@ export const ChatSidebar = ({ onBoardUpdated }: ChatSidebarProps) => {
         </div>
         <button
           aria-label="Start a new chat"
-          className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-[var(--stroke)] text-[var(--secondary-purple)] transition hover:border-[var(--accent-yellow)] hover:bg-[var(--surface)] disabled:opacity-50"
+          className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-[var(--stroke)] text-[var(--secondary-purple)] transition hover:border-[var(--accent-yellow)] hover:bg-[var(--surface-muted)] disabled:opacity-50"
           disabled={isSending || !historyLoaded}
           onClick={startNewChat}
           title="Start a new chat"
@@ -239,8 +249,8 @@ export const ChatSidebar = ({ onBoardUpdated }: ChatSidebarProps) => {
                   aria-current={chat.id === activeChatId ? "page" : undefined}
                   className={`flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm transition ${
                     chat.id === activeChatId
-                      ? "bg-[var(--surface)] font-semibold text-[var(--navy-dark)]"
-                      : "text-[var(--text-secondary)] hover:bg-[var(--surface)] hover:text-[var(--navy-dark)]"
+                      ? "bg-[var(--surface-muted)] font-semibold text-[var(--text-primary)]"
+                      : "text-[var(--text-secondary)] hover:bg-[var(--surface-muted)] hover:text-[var(--text-primary)]"
                   }`}
                   disabled={isSending}
                   onClick={() => selectChat(chat)}
@@ -260,7 +270,7 @@ export const ChatSidebar = ({ onBoardUpdated }: ChatSidebarProps) => {
 
       {storageError && (
         <p
-          className="flex items-center gap-2 px-5 pt-3 text-sm text-red-800"
+          className="flex items-center gap-2 px-5 pt-3 text-sm text-[var(--danger-text)]"
           role="alert"
         >
           <CircleAlert aria-hidden="true" className="h-4 w-4 shrink-0" />
@@ -319,7 +329,7 @@ export const ChatSidebar = ({ onBoardUpdated }: ChatSidebarProps) => {
                   className={`min-w-0 whitespace-pre-wrap break-words rounded-2xl px-4 py-2.5 text-[15px] leading-6 ${
                     isUser
                       ? "rounded-tr-sm bg-[var(--secondary-purple)] text-white"
-                      : "rounded-tl-sm border border-[var(--stroke)] bg-[var(--surface)] text-[var(--navy-dark)]"
+                      : "rounded-tl-sm border border-[var(--stroke)] bg-[var(--surface-muted)] text-[var(--text-primary)]"
                   }`}
                 >
                   <p className="sr-only">{isUser ? "You" : "Assistant"}</p>
@@ -346,7 +356,7 @@ export const ChatSidebar = ({ onBoardUpdated }: ChatSidebarProps) => {
       >
         {error && (
           <p
-            className="mb-3 flex items-center gap-2 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-800"
+            className="alert mb-3"
             role="alert"
           >
             <CircleAlert aria-hidden="true" className="h-4 w-4 shrink-0" />
@@ -357,7 +367,7 @@ export const ChatSidebar = ({ onBoardUpdated }: ChatSidebarProps) => {
           Message the AI assistant
         </label>
         <textarea
-          className="field min-h-24 resize-y rounded-2xl bg-[var(--surface)] px-4 py-3"
+          className="field min-h-24 resize-y rounded-2xl px-4 py-3"
           id="chat-prompt"
           onChange={(event) => setPrompt(event.target.value)}
           placeholder="Ask a question or request a board change..."

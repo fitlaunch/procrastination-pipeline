@@ -1,7 +1,12 @@
+from datetime import date
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from pydantic.alias_generators import to_camel
+
+
+Priority = Literal["low", "medium", "high"]
+Theme = Literal["light", "dark", "system"]
 
 
 class ApiModel(BaseModel):
@@ -12,10 +17,44 @@ class ApiModel(BaseModel):
     )
 
 
+class UserResponse(ApiModel):
+    id: str
+    username: str
+    display_name: str
+    theme: Theme
+
+
+class RegisterRequest(ApiModel):
+    username: str = Field(min_length=3, max_length=32, pattern=r"^[A-Za-z0-9_.-]+$")
+    password: str = Field(min_length=8, max_length=128)
+    display_name: str = Field(default="", max_length=64)
+
+
+class LoginRequest(ApiModel):
+    username: str = Field(min_length=1)
+    password: str = Field(min_length=1)
+
+
+class UpdateUserRequest(ApiModel):
+    display_name: str | None = Field(default=None, max_length=64)
+    theme: Theme | None = None
+
+
+class ChangePasswordRequest(ApiModel):
+    current_password: str = Field(min_length=1)
+    new_password: str = Field(min_length=8, max_length=128)
+
+
+class DeleteAccountRequest(ApiModel):
+    password: str = Field(min_length=1)
+
+
 class CardResponse(ApiModel):
     id: str
     title: str
     details: str
+    priority: Priority = "medium"
+    due_date: date | None = None
 
 
 class ColumnResponse(ApiModel):
@@ -24,25 +63,58 @@ class ColumnResponse(ApiModel):
     card_ids: list[str]
 
 
+class BoardSummary(ApiModel):
+    id: str
+    name: str
+    description: str
+    card_count: int
+    created_at: str
+
+
 class BoardResponse(ApiModel):
+    id: str
+    name: str
+    description: str
     columns: list[ColumnResponse]
     cards: dict[str, CardResponse]
 
 
+class CreateBoardRequest(ApiModel):
+    name: str = Field(min_length=1, max_length=80)
+    description: str = Field(default="", max_length=500)
+
+
+class UpdateBoardRequest(ApiModel):
+    name: str | None = Field(default=None, min_length=1, max_length=80)
+    description: str | None = Field(default=None, max_length=500)
+
+
+class CreateColumnRequest(ApiModel):
+    title: str = Field(min_length=1, max_length=60)
+
+
 class RenameColumnRequest(ApiModel):
-    title: str = Field(min_length=1)
+    title: str = Field(min_length=1, max_length=60)
+
+
+class MoveColumnRequest(ApiModel):
+    position: int = Field(ge=0)
 
 
 class CreateCardRequest(ApiModel):
     column_id: str
     title: str = Field(min_length=1)
     details: str = ""
+    priority: Priority = "medium"
+    due_date: date | None = None
     position: int | None = Field(default=None, ge=0)
 
 
 class UpdateCardRequest(ApiModel):
     title: str = Field(min_length=1)
     details: str
+    priority: Priority = "medium"
+    due_date: date | None = None
 
 
 class MoveCardRequest(ApiModel):
@@ -71,6 +143,8 @@ class CreateBoardOperation(ApiModel):
     column_id: str
     title: str = Field(min_length=1)
     details: str = ""
+    priority: Priority | None = None
+    due_date: date | None = None
     position: int | None = Field(default=None, ge=0)
 
 
@@ -79,11 +153,16 @@ class EditBoardOperation(ApiModel):
     card_id: str
     title: str | None = Field(default=None, min_length=1)
     details: str | None = None
+    priority: Priority | None = None
+    due_date: date | None = None
 
     @model_validator(mode="after")
     def require_edit(self):
-        if self.title is None and self.details is None:
-            raise ValueError("Card edit requires title or details.")
+        if all(
+            value is None
+            for value in (self.title, self.details, self.priority, self.due_date)
+        ):
+            raise ValueError("Card edit requires a changed field.")
         return self
 
 
@@ -100,11 +179,17 @@ class MoveBoardOperation(ApiModel):
     position: int = Field(ge=0)
 
 
+class DeleteBoardOperation(ApiModel):
+    operation: Literal["delete_card"]
+    card_id: str
+
+
 BoardOperation = (
     CreateBoardOperation
     | EditBoardOperation
     | RenameBoardOperation
     | MoveBoardOperation
+    | DeleteBoardOperation
 )
 
 

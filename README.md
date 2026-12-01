@@ -1,4 +1,6 @@
-# Project Management MVP
+# Kanban Studio
+
+Project boards with an AI assistant: accounts, multiple boards per user, editable columns, cards with priority and due dates, search and filters, and day or night colors.
 
 ## Run
 
@@ -16,7 +18,7 @@ macOS or Linux:
 
 Open <http://localhost:8000>.
 
-Sign in with `user` / `password`. The demo login is a client-side gate, not a security boundary. Sign-in persists across refreshes in that tab; a new tab requires a separate sign-in. The frontend reads and updates the board through the backend API, with changes stored in SQLite.
+Sign in with the demo account `user` / `password`, or register your own account from the sign-in screen. Sessions use an HttpOnly cookie, so you stay signed in across reloads and tabs until you log out. Boards, account settings, and the theme choice are stored in SQLite.
 
 Stop with `.\scripts\stop.ps1` on Windows or `./scripts/stop.sh` on macOS and Linux.
 

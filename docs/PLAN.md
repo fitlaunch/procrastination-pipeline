@@ -1,6 +1,6 @@
 # Project Management MVP Plan
 
-This plan tracks the MVP implementation in incremental, tested phases. Parts 1–11 are complete. On 2026-11-30 all suites passed: backend pytest (15), frontend Vitest (18), ESLint, the static build, Playwright E2E against the Docker app (25), and both live OpenRouter checks.
+This plan tracks the implementation in incremental, tested phases. Parts 1–12 are complete. On 2026-12-01 all suites passed: backend pytest (43, 98% line coverage), frontend Vitest (64, 90% line coverage), ESLint, TypeScript, the static build, Playwright E2E against the Docker app (36), and live OpenRouter checks (2+2 and an AI priority/due-date edit).
 
 ## Confirmed MVP decisions
 
@@ -229,3 +229,27 @@ Success criteria:
 - [x] Body text meets WCAG AA contrast.
 - [x] Card titles and column names fit without truncation at 1400px with the chat beside the board.
 - [x] All existing tests pass with no selector changes beyond the icon color check.
+
+## Part 12: Accounts, multiple boards, richer cards, and day/night themes
+
+- [x] Real accounts: register, sign in, and log out with salted scrypt password hashes and an HttpOnly session cookie (`pm_session`); the backend resolves the user on every route and scopes all board, column, and card queries to them.
+- [x] Account settings: display name, password change (signs out other sessions), theme preference, and account deletion confirmed by password.
+- [x] Multiple boards per user: create, switch (last board remembered), rename, describe, and delete; new accounts start with an empty "My first board".
+- [x] Columns can be added, renamed, moved left or right, and deleted (with their cards); a board keeps at least one column.
+- [x] Cards carry a priority (low, medium, high) and optional due date; overdue cards are highlighted unless they are in the last column.
+- [x] Board toolbar with card, done, high-priority, and overdue counts, plus search and priority filters.
+- [x] Day and night color themes plus "match system", applied before first paint, toggled from the header or chosen in account settings, and saved to the account.
+- [x] AI chat is per board, can set priority and due dates and delete cards, and keeps chat history per board.
+- [x] Migration `002` upgrades existing databases in place, keeping existing boards and cards.
+
+Tests:
+- [x] Backend tests split by area (`test_auth`, `test_boards`, `test_ai`, `test_database`), including cross-user isolation, session revocation, and upgrading a version-1 database.
+- [x] Vitest coverage for every component and library module, including theme switching and the API client.
+- [x] Playwright suites (`auth`, `boards`, `chat`, `theme`) where each test registers its own user, covering registration, account changes, isolation between users, board and column management, filters, drag and drop, chat, and theme persistence across devices.
+- [x] Layout E2E check that column titles are not clipped at 1400px with the chat beside the board.
+
+Success criteria:
+- [x] A user can only see and change their own data.
+- [x] The chosen theme survives reloads and follows the account to another browser.
+- [x] Existing data in `pm-data` survives the upgrade.
+- [x] All suites pass.

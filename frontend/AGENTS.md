@@ -15,22 +15,24 @@ This directory contains the existing Next.js 16 frontend for the Project Managem
 
 ## Existing structure
 
-- `src/app/page.tsx` renders `KanbanBoard`.
-- `src/components/` contains the board, columns, cards, preview, and card form.
-- `src/lib/kanban.ts` owns board types, seeded demo data, card movement, and ID generation.
+- `src/app/page.tsx` renders `AuthGate`.
+- `src/components/` contains the auth screens, workspace shell, account settings, board, columns, cards, card form, and chat sidebar.
+- `src/lib/kanban.ts` owns board types, card movement, filtering, and board stats; `src/test/fixtures.ts` holds test data.
 - `src/app/globals.css` contains the shared color variables and base typography.
 - `src/components/*.test.tsx` and `src/lib/*.test.ts` contain Vitest coverage.
-- `tests/kanban.spec.ts` contains Playwright coverage.
+- `tests/*.spec.ts` contains Playwright coverage; `tests/helpers.ts` registers a fresh user per test.
 
 ## Current behavior
 
-The demo login stores its flag in tab-scoped `sessionStorage`, so it survives reloads in the same tab but is not shared with a new tab. The board loads from the FastAPI API and persists column renames, card changes, and moves in SQLite. It has five fixed columns and supports drag and drop with dnd-kit.
+`AuthGate` checks the session with `GET /api/auth/me` and shows `AuthScreen` (sign in or register) or `Workspace`. `Workspace` holds the header (board picker, new board, theme toggle, account, log out), remembers the last board in `localStorage`, and renders `KanbanBoard` or `AccountSettings`. `KanbanBoard` loads one board and persists every change through `src/lib/api.ts`; columns can be added, renamed, reordered, and deleted, and cards carry a priority and optional due date. AI chat history is kept per board in `localStorage` and cleared on logout.
+
+The theme lives in `src/lib/theme.ts` (`useTheme`, `setTheme`). `src/lib/themeBoot.ts` holds the inline script that sets `data-theme` on `<html>` before first paint; it must stay free of React imports because the server layout uses it.
 
 ## Conventions
 
 - Use the existing `@/` path alias.
 - Use the existing component and test patterns.
-- Preserve the project color variables in `globals.css`. Use `--text-secondary` for supporting text; `--gray-text` is only for placeholders and icons.
+- Use the theme variables in `globals.css` (`--text-primary`, `--surface-strong`, `--danger-*`, and so on) so both day and night themes work; never hard-code light colors like `bg-white`. Use `--text-secondary` for supporting text; `--gray-text` is only for placeholders and icons.
 - Use the `.field` class from `globals.css` for text inputs and textareas.
 - Import icons from `lucide-react`, mark them `aria-hidden="true"`, and keep a text label or `aria-label` on every control.
 - Prefer existing types and helpers over duplicate board logic.

@@ -1,7 +1,13 @@
+export type Priority = "low" | "medium" | "high";
+
+export const PRIORITIES: Priority[] = ["low", "medium", "high"];
+
 export type Card = {
   id: string;
   title: string;
   details: string;
+  priority: Priority;
+  dueDate: string | null;
 };
 
 export type Column = {
@@ -11,64 +17,65 @@ export type Column = {
 };
 
 export type BoardData = {
+  id: string;
+  name: string;
+  description: string;
   columns: Column[];
   cards: Record<string, Card>;
 };
 
-export const initialData: BoardData = {
-  columns: [
-    { id: "col-backlog", title: "Backlog", cardIds: ["card-1", "card-2"] },
-    { id: "col-discovery", title: "Discovery", cardIds: ["card-3"] },
-    {
-      id: "col-progress",
-      title: "In Progress",
-      cardIds: ["card-4", "card-5"],
-    },
-    { id: "col-review", title: "Review", cardIds: ["card-6"] },
-    { id: "col-done", title: "Done", cardIds: ["card-7", "card-8"] },
-  ],
-  cards: {
-    "card-1": {
-      id: "card-1",
-      title: "Align roadmap themes",
-      details: "Draft quarterly themes with impact statements and metrics.",
-    },
-    "card-2": {
-      id: "card-2",
-      title: "Gather customer signals",
-      details: "Review support tags, sales notes, and churn feedback.",
-    },
-    "card-3": {
-      id: "card-3",
-      title: "Prototype analytics view",
-      details: "Sketch initial dashboard layout and key drill-downs.",
-    },
-    "card-4": {
-      id: "card-4",
-      title: "Refine status language",
-      details: "Standardize column labels and tone across the board.",
-    },
-    "card-5": {
-      id: "card-5",
-      title: "Design card layout",
-      details: "Add hierarchy and spacing for scanning dense lists.",
-    },
-    "card-6": {
-      id: "card-6",
-      title: "QA micro-interactions",
-      details: "Verify hover, focus, and loading states.",
-    },
-    "card-7": {
-      id: "card-7",
-      title: "Ship marketing page",
-      details: "Final copy approved and asset pack delivered.",
-    },
-    "card-8": {
-      id: "card-8",
-      title: "Close onboarding sprint",
-      details: "Document release notes and share internally.",
-    },
-  },
+export type CardFilter = {
+  query: string;
+  priority: Priority | "all";
+};
+
+export const todayIso = () => {
+  const now = new Date();
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
+  return `${now.getFullYear()}-${month}-${day}`;
+};
+
+// ISO dates (YYYY-MM-DD) compare correctly as strings.
+export const isOverdue = (card: Card, today: string) =>
+  card.dueDate !== null && card.dueDate < today;
+
+export const formatDueDate = (dueDate: string) =>
+  new Date(`${dueDate}T00:00:00`).toLocaleDateString(undefined, {
+    month: "short",
+    day: "numeric",
+  });
+
+export const matchesFilter = (card: Card, filter: CardFilter) => {
+  const query = filter.query.trim().toLowerCase();
+  if (filter.priority !== "all" && card.priority !== filter.priority) {
+    return false;
+  }
+  return (
+    !query ||
+    card.title.toLowerCase().includes(query) ||
+    card.details.toLowerCase().includes(query)
+  );
+};
+
+export const boardStats = (board: BoardData, today: string) => {
+  const cards = Object.values(board.cards);
+  const lastColumn = board.columns[board.columns.length - 1];
+  return {
+    total: cards.length,
+    overdue: cards.filter(
+      (card) => isOverdue(card, today) && !lastColumn?.cardIds.includes(card.id)
+    ).length,
+    highPriority: cards.filter((card) => card.priority === "high").length,
+    done: lastColumn?.cardIds.length ?? 0,
+  };
+};
+
+export const moveItem = <T>(items: T[], from: number, to: number): T[] => {
+  const next = [...items];
+  const [item] = next.splice(from, 1);
+  next.splice(to, 0, item);
+  return next;
 };
 
 const isColumnId = (columns: Column[], id: string) =>
@@ -161,8 +168,3 @@ export const moveCard = (
   });
 };
 
-export const createId = (prefix: string) => {
-  const randomPart = Math.random().toString(36).slice(2, 8);
-  const timePart = Date.now().toString(36);
-  return `${prefix}-${randomPart}${timePart}`;
-};

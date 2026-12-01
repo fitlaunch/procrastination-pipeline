@@ -12,6 +12,7 @@ dependencies = [
 dev = [
   "httpx>=0.28",
   "pytest>=8.3",
+  "pytest-cov>=7.1.0",
 ]
 
 [tool.pytest.ini_options]

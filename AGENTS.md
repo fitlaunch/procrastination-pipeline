@@ -3,19 +3,18 @@
 ## Business Requirements
 
 This project is building a Project Management App. Key features:
-- A user can sign in
-- When signed in, the user sees a Kanban board representing their project
-- The Kanban board has fixed columns that can be renamed
-- The cards on the Kanban board can be moved with drag and drop, and edited
-- There is an AI chat feature in a sidebar; the AI is able to create / edit / move one or more cards
+- People can register, sign in, and manage their account (display name, password, day/night theme, account deletion)
+- Each user has any number of Kanban boards and can create, switch, rename, describe, and delete them
+- Columns can be added, renamed, reordered, and deleted
+- Cards have a title, details, priority, and optional due date; they can be moved with drag and drop, edited, searched, and filtered
+- The user can choose day (light) or night (dark) colors, or follow the device setting; the choice is saved to the account
+- There is an AI chat feature in a sidebar; the AI is able to create / edit / move / delete one or more cards on the open board
 
 ## Limitations
 
-For the MVP, there will only be a user sign in (hardcoded to 'user' and 'password') but the database will support multiple users for future.
+The demo account `user` / `password` is seeded at startup.
 
-For the MVP, there will only be 1 Kanban board per signed in user.
-
-For the MVP, this will run locally (in a docker container)
+This runs locally (in a docker container) and is not hardened for an untrusted network (no HTTPS-only cookies or sign-in rate limiting)
 
 ## Technical Decisions
 
@@ -40,6 +39,8 @@ A working MVP of the frontend has been built and is already in frontend. This is
 - Dark Navy: `#032147` - main headings
 - Gray Text: `#888888` - placeholders, icons, borders (too light for body text)
 - Secondary Text: `#556070` - supporting text, labels, card details (readable at small sizes)
+
+These are the day (light) theme values. The night theme in `frontend/src/app/globals.css` keeps the brand accents and swaps surfaces and text for dark equivalents (`--text-primary`, `--surface`, `--surface-strong`, and so on). Components use the CSS variables, never hard-coded light colors.
 
 ## Coding standards
 

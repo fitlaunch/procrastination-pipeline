@@ -1,6 +1,6 @@
 {
   "format": "pm-kanban-sqlite-schema",
-  "schema_version": 1,
+  "schema_version": 2,
   "database": {
     "engine": "SQLite",
     "path_environment_variable": "DATABASE_PATH",
@@ -10,7 +10,7 @@
       "mount_path": "/data"
     },
     "foreign_keys_enabled_per_connection": true,
-    "migration_strategy": "SQLite PRAGMA user_version with numbered SQL migrations applied transactionally at startup"
+    "migration_strategy": "SQLite PRAGMA user_version with numbered SQL migrations applied transactionally at startup; foreign keys are off during a migration and checked before commit"
   },
   "id_strategy": {
     "type": "TEXT UUID",
@@ -20,139 +20,62 @@
   "tables": [
     {
       "name": "users",
-      "purpose": "Application user identity; MVP seeds only the demo user.",
+      "purpose": "Accounts. The demo user (user / password) is seeded at startup.",
       "columns": [
-        {
-          "name": "id",
-          "type": "TEXT",
-          "primary_key": true,
-          "not_null": true
-        },
-        {
-          "name": "username",
-          "type": "TEXT",
-          "not_null": true,
-          "unique": true,
-          "check": "length(trim(username)) > 0"
-        }
+        { "name": "id", "type": "TEXT", "primary_key": true, "not_null": true },
+        { "name": "username", "type": "TEXT", "not_null": true, "unique": true, "check": "length(trim(username)) > 0" },
+        { "name": "password_hash", "type": "TEXT", "not_null": true, "default": "''", "note": "scrypt$<salt hex>$<digest hex>" },
+        { "name": "display_name", "type": "TEXT", "not_null": true, "default": "''" },
+        { "name": "theme", "type": "TEXT", "not_null": true, "default": "'system'", "check": "theme IN ('light', 'dark', 'system')" },
+        { "name": "created_at", "type": "TEXT", "not_null": true }
       ]
+    },
+    {
+      "name": "sessions",
+      "purpose": "Signed-in browser sessions. Only a SHA-256 hash of the cookie token is stored.",
+      "columns": [
+        { "name": "token_hash", "type": "TEXT", "primary_key": true, "not_null": true },
+        { "name": "user_id", "type": "TEXT", "not_null": true, "references": "users.id", "on_delete": "CASCADE" },
+        { "name": "expires_at", "type": "TEXT", "not_null": true }
+      ],
+      "indexes": [["user_id"]]
     },
     {
       "name": "boards",
-      "purpose": "One Kanban board per user.",
+      "purpose": "Any number of Kanban boards per user.",
       "columns": [
-        {
-          "name": "id",
-          "type": "TEXT",
-          "primary_key": true,
-          "not_null": true
-        },
-        {
-          "name": "user_id",
-          "type": "TEXT",
-          "not_null": true,
-          "references": "users.id",
-          "on_delete": "CASCADE",
-          "unique": true
-        }
-      ]
+        { "name": "id", "type": "TEXT", "primary_key": true, "not_null": true },
+        { "name": "user_id", "type": "TEXT", "not_null": true, "references": "users.id", "on_delete": "CASCADE" },
+        { "name": "name", "type": "TEXT", "not_null": true, "check": "length(trim(name)) > 0" },
+        { "name": "description", "type": "TEXT", "not_null": true, "default": "''" },
+        { "name": "created_at", "type": "TEXT", "not_null": true, "default": "CURRENT_TIMESTAMP" }
+      ],
+      "indexes": [["user_id"]]
     },
     {
       "name": "columns",
-      "purpose": "The board's five fixed, renameable columns.",
+      "purpose": "A board's ordered columns. Columns can be added, renamed, reordered, and deleted; a board keeps at least one.",
       "columns": [
-        {
-          "name": "id",
-          "type": "TEXT",
-          "primary_key": true,
-          "not_null": true
-        },
-        {
-          "name": "board_id",
-          "type": "TEXT",
-          "not_null": true,
-          "references": "boards.id",
-          "on_delete": "CASCADE"
-        },
-        {
-          "name": "title",
-          "type": "TEXT",
-          "not_null": true,
-          "check": "length(trim(title)) > 0"
-        },
-        {
-          "name": "position",
-          "type": "INTEGER",
-          "not_null": true,
-          "check": "position BETWEEN 0 AND 4"
-        }
+        { "name": "id", "type": "TEXT", "primary_key": true, "not_null": true },
+        { "name": "board_id", "type": "TEXT", "not_null": true, "references": "boards.id", "on_delete": "CASCADE" },
+        { "name": "title", "type": "TEXT", "not_null": true, "check": "length(trim(title)) > 0" },
+        { "name": "position", "type": "INTEGER", "not_null": true, "check": "position >= 0" }
       ],
-      "constraints": [
-        "UNIQUE(board_id, position)"
-      ]
+      "unique_constraints": [["board_id", "position"]]
     },
     {
       "name": "cards",
-      "purpose": "Cards belong to one column and are ordered within that column.",
+      "purpose": "Ordered cards within a column.",
       "columns": [
-        {
-          "name": "id",
-          "type": "TEXT",
-          "primary_key": true,
-          "not_null": true
-        },
-        {
-          "name": "column_id",
-          "type": "TEXT",
-          "not_null": true,
-          "references": "columns.id",
-          "on_delete": "CASCADE"
-        },
-        {
-          "name": "title",
-          "type": "TEXT",
-          "not_null": true,
-          "check": "length(trim(title)) > 0"
-        },
-        {
-          "name": "details",
-          "type": "TEXT",
-          "not_null": true,
-          "default": ""
-        },
-        {
-          "name": "position",
-          "type": "INTEGER",
-          "not_null": true,
-          "check": "position >= 0"
-        }
+        { "name": "id", "type": "TEXT", "primary_key": true, "not_null": true },
+        { "name": "column_id", "type": "TEXT", "not_null": true, "references": "columns.id", "on_delete": "CASCADE" },
+        { "name": "title", "type": "TEXT", "not_null": true, "check": "length(trim(title)) > 0" },
+        { "name": "details", "type": "TEXT", "not_null": true, "default": "''" },
+        { "name": "position", "type": "INTEGER", "not_null": true, "check": "position >= 0" },
+        { "name": "priority", "type": "TEXT", "not_null": true, "default": "'medium'", "check": "priority IN ('low', 'medium', 'high')" },
+        { "name": "due_date", "type": "TEXT", "not_null": false, "note": "ISO date YYYY-MM-DD" }
       ],
-      "constraints": [
-        "UNIQUE(column_id, position)"
-      ]
+      "unique_constraints": [["column_id", "position"]]
     }
-  ],
-  "relationships": [
-    "users 1-to-0-or-1 boards",
-    "boards 1-to-5 columns",
-    "columns 1-to-many cards"
-  ],
-  "board_rules": {
-    "column_positions_and_initial_titles": [
-      { "position": 0, "title": "Backlog" },
-      { "position": 1, "title": "Discovery" },
-      { "position": 2, "title": "In Progress" },
-      { "position": 3, "title": "Review" },
-      { "position": 4, "title": "Done" }
-    ],
-    "column_count": "Exactly five columns are inserted when a board is first created. API operations may rename columns but may not add, remove, or reorder them.",
-    "card_seed": "Seed the eight demo cards and their details from frontend/src/lib/kanban.ts, preserving their initial column and order. Generate database UUIDs for persisted records.",
-    "positions": "Zero-based and contiguous within each column after every mutation."
-  },
-  "mvp_identity": {
-    "username": "user",
-    "password": "password",
-    "password_storage": "Not stored in this database; the MVP sign-in is a client-side demo gate.",
-    "api_user_resolution": "Resolve requests to the seeded demo user on the backend; do not trust a user ID supplied by the browser."
-  }
+  ]
 }

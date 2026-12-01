@@ -1,7 +1,7 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, vi } from "vitest";
-import { ChatSidebar } from "@/components/ChatSidebar";
+import { ChatSidebar, clearSavedChats } from "@/components/ChatSidebar";
 import { sendChat } from "@/lib/api";
 
 vi.mock("@/lib/api", () => ({
@@ -28,7 +28,7 @@ describe("ChatSidebar", () => {
       });
     const onBoardUpdated = vi.fn().mockResolvedValue(undefined);
     const user = userEvent.setup();
-    render(<ChatSidebar onBoardUpdated={onBoardUpdated} />);
+    render(<ChatSidebar boardId="board-1" onBoardUpdated={onBoardUpdated} />);
 
     await user.type(
       screen.getByLabelText("Message the AI assistant"),
@@ -37,7 +37,7 @@ describe("ChatSidebar", () => {
     await user.click(screen.getByRole("button", { name: "Send message" }));
 
     expect(await screen.findByText("Your next focus is analytics.")).toBeInTheDocument();
-    expect(sendChat).toHaveBeenNthCalledWith(1, "What should I focus on?", []);
+    expect(sendChat).toHaveBeenNthCalledWith(1, "board-1", "What should I focus on?", []);
 
     await user.type(
       screen.getByLabelText("Message the AI assistant"),
@@ -48,7 +48,7 @@ describe("ChatSidebar", () => {
     await waitFor(() => {
       expect(onBoardUpdated).toHaveBeenCalledOnce();
     });
-    expect(sendChat).toHaveBeenNthCalledWith(2, "Move a card", [
+    expect(sendChat).toHaveBeenNthCalledWith(2, "board-1", "Move a card", [
       { role: "user", content: "What should I focus on?" },
       { role: "assistant", content: "Your next focus is analytics." },
     ]);
@@ -61,7 +61,7 @@ describe("ChatSidebar", () => {
       content: `Message ${index}`,
     }));
     window.localStorage.setItem(
-      "pm-ai-chats",
+      "pm-ai-chats:board-1",
       JSON.stringify([
         { id: "long-chat", title: "Long chat", messages: history, history, updatedAt: 1 },
       ])
@@ -72,13 +72,13 @@ describe("ChatSidebar", () => {
       boardUpdated: false,
     });
     const user = userEvent.setup();
-    render(<ChatSidebar onBoardUpdated={vi.fn()} />);
+    render(<ChatSidebar boardId="board-1" onBoardUpdated={vi.fn()} />);
 
     await user.type(screen.getByLabelText("Message the AI assistant"), "Next");
     await user.click(screen.getByRole("button", { name: "Send message" }));
 
     await waitFor(() => {
-      expect(sendChat).toHaveBeenCalledWith("Next", history.slice(-20));
+      expect(sendChat).toHaveBeenCalledWith("board-1", "Next", history.slice(-20));
     });
   });
 
@@ -91,7 +91,7 @@ describe("ChatSidebar", () => {
         })
     );
     const user = userEvent.setup();
-    render(<ChatSidebar onBoardUpdated={vi.fn()} />);
+    render(<ChatSidebar boardId="board-1" onBoardUpdated={vi.fn()} />);
 
     await user.type(
       screen.getByLabelText("Message the AI assistant"),
@@ -123,7 +123,7 @@ describe("ChatSidebar", () => {
         boardUpdated: false,
       });
     const user = userEvent.setup();
-    const { unmount } = render(<ChatSidebar onBoardUpdated={vi.fn()} />);
+    const { unmount } = render(<ChatSidebar boardId="board-1" onBoardUpdated={vi.fn()} />);
     const prompt = screen.getByLabelText("Message the AI assistant");
 
     await user.type(prompt, "First conversation");
@@ -145,7 +145,7 @@ describe("ChatSidebar", () => {
     expect(screen.queryByText("Second answer.")).not.toBeInTheDocument();
 
     unmount();
-    render(<ChatSidebar onBoardUpdated={vi.fn()} />);
+    render(<ChatSidebar boardId="board-1" onBoardUpdated={vi.fn()} />);
     expect(await screen.findByText("Second answer.")).toBeInTheDocument();
     const restoredChats = screen.getByRole("navigation", {
       name: "Recent chats",
@@ -158,7 +158,7 @@ describe("ChatSidebar", () => {
 
   it("lists the most recent 20 saved chats", async () => {
     window.localStorage.setItem(
-      "pm-ai-chats",
+      "pm-ai-chats:board-1",
       JSON.stringify(
         Array.from({ length: 22 }, (_, index) => ({
           id: `chat-${index}`,
@@ -169,7 +169,7 @@ describe("ChatSidebar", () => {
         }))
       )
     );
-    render(<ChatSidebar onBoardUpdated={vi.fn()} />);
+    render(<ChatSidebar boardId="board-1" onBoardUpdated={vi.fn()} />);
 
     const recentChats = await screen.findByRole("navigation", {
       name: "Recent chats",
@@ -179,5 +179,49 @@ describe("ChatSidebar", () => {
       .toBeInTheDocument();
     expect(within(recentChats).queryByRole("button", { name: "Saved chat 1" }))
       .not.toBeInTheDocument();
+  });
+});
+
+describe("ChatSidebar storage", () => {
+  it("keeps chat history separate for each board", async () => {
+    window.localStorage.setItem(
+      "pm-ai-chats:board-2",
+      JSON.stringify([
+        {
+          id: "other",
+          title: "Other board chat",
+          messages: [{ role: "user", content: "Hello other board" }],
+          history: [],
+          updatedAt: 1,
+        },
+      ])
+    );
+    const { unmount } = render(<ChatSidebar boardId="board-1" onBoardUpdated={vi.fn()} />);
+    expect(screen.queryByText("Hello other board")).not.toBeInTheDocument();
+    unmount();
+
+    render(<ChatSidebar boardId="board-2" onBoardUpdated={vi.fn()} />);
+    expect(await screen.findByText("Hello other board")).toBeInTheDocument();
+  });
+
+  it("reports saved history in an invalid format", async () => {
+    window.localStorage.setItem("pm-ai-chats:board-1", "{not json");
+    render(<ChatSidebar boardId="board-1" onBoardUpdated={vi.fn()} />);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Unable to load saved chats from this browser."
+    );
+  });
+
+  it("clears saved chats for every board", () => {
+    window.localStorage.setItem("pm-ai-chats:board-1", "[]");
+    window.localStorage.setItem("pm-ai-chats:board-2", "[]");
+    window.localStorage.setItem("pm-theme", "dark");
+
+    clearSavedChats();
+
+    expect(window.localStorage.getItem("pm-ai-chats:board-1")).toBeNull();
+    expect(window.localStorage.getItem("pm-ai-chats:board-2")).toBeNull();
+    expect(window.localStorage.getItem("pm-theme")).toBe("dark");
   });
 });

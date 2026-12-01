@@ -1,6 +1,7 @@
 import asyncio
 import os
 import json
+from datetime import date
 
 import httpx
 from pydantic import ValidationError
@@ -11,6 +12,9 @@ from app.schemas import AIChatResponse
 OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
 OPENROUTER_MODEL = "openai/gpt-oss-120b"
 OPENROUTER_TOTAL_TIMEOUT_SECONDS = 60.0
+
+PRIORITY_SCHEMA = {"type": ["string", "null"], "enum": ["low", "medium", "high", None]}
+DUE_DATE_SCHEMA = {"type": ["string", "null"], "format": "date"}
 
 
 class OpenRouterConfigurationError(RuntimeError):
@@ -44,7 +48,10 @@ async def chat_completion(
         "For a move, provide the card ID, target column ID, and a valid zero-based "
         "position; use the target column's current card count to append. "
         "If the requested card or column is ambiguous, ask for clarification "
-        "without making changes."
+        "without making changes. "
+        "Card priority is low, medium, or high; due dates use YYYY-MM-DD. "
+        "Use null for card fields you are not setting or changing. "
+        f"Today is {date.today().isoformat()}."
     )
     if board is not None:
         context += f"\nCurrent board JSON:\n{json.dumps(board, ensure_ascii=False)}"
@@ -75,9 +82,19 @@ async def chat_completion(
                                         "column_id": {"type": "string"},
                                         "title": {"type": "string", "minLength": 1},
                                         "details": {"type": "string"},
+                                        "priority": PRIORITY_SCHEMA,
+                                        "due_date": DUE_DATE_SCHEMA,
                                         "position": {"type": ["integer", "null"], "minimum": 0},
                                     },
-                                    "required": ["operation", "column_id", "title", "details", "position"],
+                                    "required": [
+                                        "operation",
+                                        "column_id",
+                                        "title",
+                                        "details",
+                                        "priority",
+                                        "due_date",
+                                        "position",
+                                    ],
                                 },
                                 {
                                     "type": "object",
@@ -87,8 +104,26 @@ async def chat_completion(
                                         "card_id": {"type": "string"},
                                         "title": {"type": ["string", "null"], "minLength": 1},
                                         "details": {"type": ["string", "null"]},
+                                        "priority": PRIORITY_SCHEMA,
+                                        "due_date": DUE_DATE_SCHEMA,
                                     },
-                                    "required": ["operation", "card_id", "title", "details"],
+                                    "required": [
+                                        "operation",
+                                        "card_id",
+                                        "title",
+                                        "details",
+                                        "priority",
+                                        "due_date",
+                                    ],
+                                },
+                                {
+                                    "type": "object",
+                                    "additionalProperties": False,
+                                    "properties": {
+                                        "operation": {"type": "string", "const": "delete_card"},
+                                        "card_id": {"type": "string"},
+                                    },
+                                    "required": ["operation", "card_id"],
                                 },
                                 {
                                     "type": "object",

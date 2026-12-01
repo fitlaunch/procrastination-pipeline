@@ -6,7 +6,8 @@ Run the app with the Docker start scripts described in the root README. The fron
 
 ```bash
 npm run test:unit
+npm run test:coverage
 PLAYWRIGHT_BASE_URL=http://localhost:8000 npm run test:e2e
 ```
 
-Point `PLAYWRIGHT_BASE_URL` at a throwaway app container, not one holding real data: the E2E tests change the board.
+Point `PLAYWRIGHT_BASE_URL` at a throwaway app container, not one holding real data: each E2E test registers its own account and creates boards and cards.
