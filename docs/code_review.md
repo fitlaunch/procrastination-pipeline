@@ -120,4 +120,49 @@ In priority order:
 
 On 2026-11-30, after the F1, F2, F6, F8 and F9 fixes: 18 frontend unit tests and 25 E2E tests passed, and lint and the static build were clean. The backend was not changed.
 
+## Second review
+
+Date: 2026-11-30. Scope: commit `d4c5700` (the F1, F2, F6, F8 and F9 fixes) plus a fresh pass over the repository. It also includes a live restart of the running app with the new start script.
+
+Result: no critical or high findings. One new medium finding, now fixed. F4 is now confirmed by a reproduction. The rest are low.
+
+### Verified in the running app
+
+- `pm-app` was rebuilt and restarted with the board data kept (5 columns, 7 cards). `docker port pm-app` shows `127.0.0.1:8000` only. A request to the machine's LAN address is refused, while `http://localhost:8000` still works, so F1 is in effect.
+
+### New findings
+
+**N1 (Medium, fixed). `start.ps1` reported success when Docker failed**
+- Where: `scripts/start.ps1`.
+- Issue: Windows PowerShell 5.1 does not stop a script when a native command fails, even with `$ErrorActionPreference = "Stop"`. During the restart, `docker run` failed with "ports are not available" for `127.0.0.1:8000`, but the script still printed "Running at http://localhost:8000" while the app was down. `start.sh` is not affected, because `set -e` stops it.
+- Fix: exit with `$LASTEXITCODE` after `docker build` and after `docker run`. Verified on a copy of the script pointed at a port held by another container: it now exits with code 125 and does not print the success line.
+
+**N2 (Low). Restart can collide with the old container's port**
+- Where: `scripts/start.ps1` (`docker rm -f` followed immediately by `docker run`).
+- Issue: on the first restart after the binding change, Docker had not yet released port 8000 when the new container tried to bind it. Nothing was listening a moment later, and `docker start pm-app` brought the app up with no other change. Seen once; the root cause on the Docker Desktop side was not isolated.
+- Action: none for now. With N1 fixed, the failure is visible; rerun the script or run `docker start pm-app`. Add a wait or retry only if it happens again.
+
+**N3 (Low). A failed move's resync can show stale positions for another move still in flight**
+- Where: `frontend/src/components/KanbanBoard.tsx`, `handleDragEnd`.
+- Issue: when a move fails, the board is reloaded from the server. If a second move is still pending at that moment, the reload can arrive before the server applies it, so that card shows in its old column. Its later success does not update the screen. Needs a failed move overlapping another move; a page reload corrects it.
+- Action: optional. Also reload the board after the last pending move settles.
+
+**N4 (Low). Overlapping moves into the same column can be saved in a different order than shown**
+- Where: `frontend/src/components/KanbanBoard.tsx`, `handleDragEnd`.
+- Issue: each move's target position comes from the board on screen. If two moves into the same column reach the server out of order, the saved order within that column can differ from the screen until reload. Moves into different columns are unaffected (covered by the E2E test).
+- Action: optional. Same fix as N3, or send moves one at a time.
+
+### Updates to first-review findings
+
+- F1, F2, F6, F9: confirmed fixed. F8: confirmed limited (chats are cleared on logout).
+- F4 is now confirmed. 100 simultaneous `POST /api/cards` requests to one column on a throwaway container gave 98 successes and 2 errors (500), with `sqlite3.IntegrityError: UNIQUE constraint failed: cards.column_id, cards.position` in the logs. The board stayed consistent, because each failed insert rolled back. 20 simultaneous requests did not trigger it. It stays Low: a single user cannot produce this load through the UI.
+- F3, F5, F7, F10-F18: unchanged and still open.
+
+### Remaining work
+
+- [x] N1: exit on Docker failure in `start.ps1`.
+- [ ] N2: watch for recurrence.
+- [ ] N3, N4: optional follow-up to the F2 drag fix.
+- [ ] F3, F4, F5, F7, then the F10-F18 cleanup, as in the action plan above.
+
 After each group, run the full suite with the `docker-tests` skill.
