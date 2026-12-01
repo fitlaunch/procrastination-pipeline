@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-Read `AGENTS.md` (root) first: it holds the business requirements, technical decisions, color scheme, and coding standards (keep it simple, no over-engineering, no emojis, prove root cause before fixing). Subdirectory `AGENTS.md` files in `backend/`, `frontend/`, and `scripts/` add local conventions. `docs/PLAN.md` tracks phased progress (Parts 1-10 complete); `docs/DATABASE.md` and `docs/kanban-schema.json` describe the data model.
+Read `AGENTS.md` (root) first: it holds the business requirements, technical decisions, color scheme, and coding standards (keep it simple, no over-engineering, no emojis, prove root cause before fixing). Subdirectory `AGENTS.md` files in `backend/`, `frontend/`, and `scripts/` add local conventions. `docs/PLAN.md` tracks phased progress (Parts 1-11 complete); `docs/DATABASE.md` and `docs/kanban-schema.json` describe the data model.
 
 ## Running and testing
 

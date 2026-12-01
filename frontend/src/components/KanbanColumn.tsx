@@ -1,5 +1,6 @@
 import clsx from "clsx";
 import { useDroppable } from "@dnd-kit/core";
+import { Inbox, Pencil } from "lucide-react";
 import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import type { Card, Column } from "@/lib/kanban";
 import { KanbanCard } from "@/components/KanbanCard";
@@ -28,19 +29,13 @@ export const KanbanColumn = ({
     <section
       ref={setNodeRef}
       className={clsx(
-        "flex min-h-[520px] flex-col rounded-3xl border border-[var(--stroke)] bg-[var(--surface-strong)] p-4 shadow-[var(--shadow)] transition",
-        isOver && "ring-2 ring-[var(--accent-yellow)]"
+        "flex min-h-[520px] flex-col rounded-2xl border-t-4 border-[var(--accent-yellow)] bg-[var(--surface-strong)] p-3 shadow-[var(--shadow)] transition",
+        isOver && "ring-2 ring-[var(--primary-blue)] ring-offset-2"
       )}
       data-testid={`column-${column.id}`}
     >
-      <div className="flex items-start justify-between gap-3">
-        <div className="w-full">
-          <div className="flex items-center gap-3">
-            <div className="h-2 w-10 rounded-full bg-[var(--accent-yellow)]" />
-            <span className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--gray-text)]">
-              {cards.length} cards
-            </span>
-          </div>
+      <div className="flex items-center gap-2">
+        <label className="group relative flex min-w-0 flex-1 items-center">
           <input
             key={`${column.id}-${column.title}`}
             defaultValue={column.title}
@@ -57,12 +52,28 @@ export const KanbanColumn = ({
                 }
               });
             }}
-            className="mt-3 w-full bg-transparent font-display text-lg font-semibold text-[var(--navy-dark)] outline-none"
+            onKeyDown={(event) => {
+              if (event.key === "Enter") {
+                event.currentTarget.blur();
+              }
+            }}
+            className="w-full truncate rounded-lg bg-transparent px-2 py-1 font-display text-base font-semibold text-[var(--navy-dark)] outline-none transition hover:bg-[var(--surface)] focus:bg-[var(--surface)] focus:ring-2 focus:ring-[var(--primary-blue)]/30"
             aria-label="Column title"
+            title="Click to rename"
           />
-        </div>
+          <Pencil
+            aria-hidden="true"
+            className="pointer-events-none absolute right-1 box-content rounded bg-[var(--surface)] p-1 pl-2 h-3.5 w-3.5 text-[var(--text-secondary)] opacity-0 transition group-hover:opacity-100 group-focus-within:opacity-100"
+          />
+        </label>
+        <span
+          className="shrink-0 rounded-full bg-[var(--surface)] px-2.5 py-0.5 text-sm font-semibold text-[var(--text-secondary)]"
+          title={`${cards.length} ${cards.length === 1 ? "card" : "cards"}`}
+        >
+          {cards.length}
+        </span>
       </div>
-      <div className="mt-4 flex flex-1 flex-col gap-3">
+      <div className="mt-3 flex flex-1 flex-col gap-3">
         <SortableContext items={column.cardIds} strategy={verticalListSortingStrategy}>
           {cards.map((card) => (
             <KanbanCard
@@ -74,7 +85,8 @@ export const KanbanColumn = ({
           ))}
         </SortableContext>
         {cards.length === 0 && (
-          <div className="flex flex-1 items-center justify-center rounded-2xl border border-dashed border-[var(--stroke)] px-3 py-6 text-center text-xs font-semibold uppercase tracking-[0.2em] text-[var(--gray-text)]">
+          <div className="flex flex-1 flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-[var(--stroke)] px-3 py-6 text-center text-sm text-[var(--text-secondary)]">
+            <Inbox aria-hidden="true" className="h-5 w-5 text-[var(--gray-text)]" />
             Drop a card here
           </div>
         )}

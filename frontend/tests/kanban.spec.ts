@@ -334,8 +334,8 @@ test("keeps card action buttons inside the card at a narrow viewport", async ({
   await card.scrollIntoViewIfNeeded();
   const editButton = card.getByRole("button", { name: /^Edit / });
   const removeButton = card.getByRole("button", { name: /^Delete / });
-  const editDot = editButton.locator('[aria-hidden="true"]');
-  const removeDot = removeButton.locator('[aria-hidden="true"]');
+  const editIcon = editButton.locator('[aria-hidden="true"]');
+  const removeIcon = removeButton.locator('[aria-hidden="true"]');
   const cardBounds = await card.boundingBox();
   const editBounds = await editButton.boundingBox();
   const removeBounds = await removeButton.boundingBox();
@@ -344,17 +344,17 @@ test("keeps card action buttons inside the card at a narrow viewport", async ({
     throw new Error("Unable to resolve the card action button bounds.");
   }
 
-  for (const [button, dot] of [
-    [editButton, editDot],
-    [removeButton, removeDot],
+  for (const [button, icon] of [
+    [editButton, editIcon],
+    [removeButton, removeIcon],
   ]) {
     await expect(button).toHaveCSS("border-top-color", "rgb(236, 173, 10)");
-    await expect(dot).toHaveCSS("background-color", "rgb(32, 157, 215)");
+    await expect(icon).toHaveCSS("color", "rgb(32, 157, 215)");
   }
 
   await editButton.hover();
   await expect(editButton).toHaveCSS("border-top-color", "rgb(32, 157, 215)");
-  await expect(editDot).toHaveCSS("background-color", "rgb(236, 173, 10)");
+  await expect(editIcon).toHaveCSS("color", "rgb(236, 173, 10)");
 
   expect(editBounds.x).toBeGreaterThanOrEqual(cardBounds.x);
   expect(editBounds.x + editBounds.width).toBeLessThanOrEqual(

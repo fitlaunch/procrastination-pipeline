@@ -1,6 +1,17 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
+import {
+  Bot,
+  CircleAlert,
+  History,
+  LoaderCircle,
+  MessageSquare,
+  SendHorizontal,
+  Sparkles,
+  SquarePen,
+  User,
+} from "lucide-react";
 import { sendChat, type ChatMessage } from "@/lib/api";
 
 type ChatConversation = {
@@ -181,22 +192,24 @@ export const ChatSidebar = ({ onBoardUpdated }: ChatSidebarProps) => {
   return (
     <aside
       aria-labelledby="ai-chat-title"
-      className="flex min-h-[480px] flex-col overflow-hidden rounded-[28px] border border-[var(--stroke)] bg-white/90 shadow-[var(--shadow)] xl:sticky xl:top-6 xl:h-[calc(100vh-3rem)] xl:min-h-[560px]"
+      className="flex min-h-[480px] flex-col overflow-hidden rounded-2xl border border-[var(--stroke)] bg-white shadow-[var(--shadow)] xl:sticky xl:top-6 xl:h-[calc(100vh-3rem)] xl:min-h-[560px]"
     >
-      <header className="flex items-start justify-between gap-3 border-b border-[var(--stroke)] px-6 py-5">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.3em] text-[var(--secondary-purple)]">
-            Board assistant
-          </p>
-          <h2
-            id="ai-chat-title"
-            className="mt-2 font-display text-2xl font-semibold text-[var(--navy-dark)]"
-          >
-            AI chat
-          </h2>
-          <p className="mt-2 text-sm leading-6 text-[var(--gray-text)]">
-            Ask questions or describe changes to your board.
-          </p>
+      <header className="flex items-center justify-between gap-3 border-b border-[var(--stroke)] px-5 py-4">
+        <div className="flex items-center gap-3">
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[var(--secondary-purple)]/10 text-[var(--secondary-purple)]">
+            <Sparkles aria-hidden="true" className="h-5 w-5" />
+          </span>
+          <div>
+            <h2
+              id="ai-chat-title"
+              className="font-display text-xl font-semibold text-[var(--navy-dark)]"
+            >
+              AI chat
+            </h2>
+            <p className="text-sm text-[var(--text-secondary)]">
+              Ask questions or describe changes to your board.
+            </p>
+          </div>
         </div>
         <button
           aria-label="Start a new chat"
@@ -206,45 +219,38 @@ export const ChatSidebar = ({ onBoardUpdated }: ChatSidebarProps) => {
           title="Start a new chat"
           type="button"
         >
-          <svg
-            aria-hidden="true"
-            className="h-5 w-5"
-            fill="none"
-            viewBox="0 0 24 24"
-          >
-            <path
-              d="M12 5v14M5 12h14"
-              stroke="currentColor"
-              strokeLinecap="round"
-              strokeWidth="2"
-            />
-          </svg>
+          <SquarePen aria-hidden="true" className="h-5 w-5" />
         </button>
       </header>
 
       {chats.length > 0 && (
         <nav
           aria-label="Recent chats"
-          className="max-h-40 shrink-0 overflow-y-auto border-b border-[var(--stroke)] px-4 py-3"
+          className="max-h-44 shrink-0 overflow-y-auto border-b border-[var(--stroke)] px-3 py-3"
         >
-          <p className="mb-2 px-2 text-[10px] font-semibold uppercase tracking-[0.2em] text-[var(--gray-text)]">
+          <p className="mb-1.5 flex items-center gap-1.5 px-2 text-xs font-semibold text-[var(--text-secondary)]">
+            <History aria-hidden="true" className="h-3.5 w-3.5" />
             Recent chats
           </p>
-          <ul className="flex flex-col gap-1">
+          <ul className="flex flex-col gap-0.5">
             {chats.map((chat) => (
               <li key={chat.id}>
                 <button
                   aria-current={chat.id === activeChatId ? "page" : undefined}
-                  className={`w-full truncate rounded-xl px-3 py-2 text-left text-sm transition ${
+                  className={`flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm transition ${
                     chat.id === activeChatId
                       ? "bg-[var(--surface)] font-semibold text-[var(--navy-dark)]"
-                      : "text-[var(--gray-text)] hover:bg-[var(--surface)] hover:text-[var(--navy-dark)]"
+                      : "text-[var(--text-secondary)] hover:bg-[var(--surface)] hover:text-[var(--navy-dark)]"
                   }`}
                   disabled={isSending}
                   onClick={() => selectChat(chat)}
                   type="button"
                 >
-                  {chat.title}
+                  <MessageSquare
+                    aria-hidden="true"
+                    className="h-4 w-4 shrink-0 text-[var(--gray-text)]"
+                  />
+                  <span className="truncate">{chat.title}</span>
                 </button>
               </li>
             ))}
@@ -253,7 +259,11 @@ export const ChatSidebar = ({ onBoardUpdated }: ChatSidebarProps) => {
       )}
 
       {storageError && (
-        <p className="px-5 pt-3 text-xs text-red-700" role="alert">
+        <p
+          className="flex items-center gap-2 px-5 pt-3 text-sm text-red-800"
+          role="alert"
+        >
+          <CircleAlert aria-hidden="true" className="h-4 w-4 shrink-0" />
           {storageError}
         </p>
       )}
@@ -266,32 +276,65 @@ export const ChatSidebar = ({ onBoardUpdated }: ChatSidebarProps) => {
         role="log"
       >
         {!historyLoaded ? (
-          <p className="m-auto text-sm text-[var(--gray-text)]" role="status">
+          <p
+            className="m-auto flex items-center gap-2 text-sm text-[var(--text-secondary)]"
+            role="status"
+          >
+            <LoaderCircle aria-hidden="true" className="h-4 w-4 animate-spin" />
             Loading saved chats...
           </p>
         ) : !activeChat?.messages.length ? (
-          <p className="m-auto max-w-[260px] text-center text-sm leading-6 text-[var(--gray-text)]">
-            Try “What should I focus on next?” or ask me to update a card.
-          </p>
+          <div className="m-auto flex max-w-[280px] flex-col items-center gap-3 text-center">
+            <MessageSquare
+              aria-hidden="true"
+              className="h-8 w-8 text-[var(--gray-text)]"
+            />
+            <p className="text-sm leading-6 text-[var(--text-secondary)]">
+              Try &ldquo;What should I focus on next?&rdquo; or ask me to update
+              a card.
+            </p>
+          </div>
         ) : (
-          activeChat.messages.map((message, index) => (
-            <div
-              className={`max-w-[90%] whitespace-pre-wrap rounded-2xl px-4 py-3 text-sm leading-6 ${
-                message.role === "user"
-                  ? "ml-auto rounded-br-sm bg-[var(--secondary-purple)] text-white"
-                  : "mr-auto rounded-bl-sm border border-[var(--stroke)] bg-[var(--surface)] text-[var(--navy-dark)]"
-              }`}
-              key={`${activeChat.id}-${index}-${message.role}`}
-            >
-              <p className="mb-1 text-[10px] font-semibold uppercase tracking-[0.2em] opacity-70">
-                {message.role === "user" ? "You" : "Assistant"}
-              </p>
-              <p>{message.content}</p>
-            </div>
-          ))
+          activeChat.messages.map((message, index) => {
+            const isUser = message.role === "user";
+            const RoleIcon = isUser ? User : Bot;
+            return (
+              <div
+                className={`flex max-w-[92%] items-start gap-2 ${
+                  isUser ? "ml-auto flex-row-reverse" : "mr-auto"
+                }`}
+                key={`${activeChat.id}-${index}-${message.role}`}
+              >
+                <span
+                  aria-hidden="true"
+                  className={`mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-full ${
+                    isUser
+                      ? "bg-[var(--secondary-purple)]/10 text-[var(--secondary-purple)]"
+                      : "bg-[var(--primary-blue)]/10 text-[var(--primary-blue)]"
+                  }`}
+                >
+                  <RoleIcon className="h-4 w-4" />
+                </span>
+                <div
+                  className={`min-w-0 whitespace-pre-wrap break-words rounded-2xl px-4 py-2.5 text-[15px] leading-6 ${
+                    isUser
+                      ? "rounded-tr-sm bg-[var(--secondary-purple)] text-white"
+                      : "rounded-tl-sm border border-[var(--stroke)] bg-[var(--surface)] text-[var(--navy-dark)]"
+                  }`}
+                >
+                  <p className="sr-only">{isUser ? "You" : "Assistant"}</p>
+                  <p>{message.content}</p>
+                </div>
+              </div>
+            );
+          })
         )}
         {isSending && (
-          <p className="mr-auto text-sm text-[var(--gray-text)]" role="status">
+          <p
+            className="mr-auto flex items-center gap-2 text-sm text-[var(--text-secondary)]"
+            role="status"
+          >
+            <LoaderCircle aria-hidden="true" className="h-4 w-4 animate-spin" />
             Thinking...
           </p>
         )}
@@ -302,7 +345,11 @@ export const ChatSidebar = ({ onBoardUpdated }: ChatSidebarProps) => {
         onSubmit={(event) => void submitMessage(event)}
       >
         {error && (
-          <p className="mb-3 text-sm text-red-700" role="alert">
+          <p
+            className="mb-3 flex items-center gap-2 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-800"
+            role="alert"
+          >
+            <CircleAlert aria-hidden="true" className="h-4 w-4 shrink-0" />
             {error}
           </p>
         )}
@@ -310,17 +357,22 @@ export const ChatSidebar = ({ onBoardUpdated }: ChatSidebarProps) => {
           Message the AI assistant
         </label>
         <textarea
-          className="min-h-24 w-full resize-y rounded-2xl border border-[var(--stroke)] bg-[var(--surface)] px-4 py-3 text-sm outline-none transition placeholder:text-[var(--gray-text)] focus:border-[var(--primary-blue)]"
+          className="field min-h-24 resize-y rounded-2xl bg-[var(--surface)] px-4 py-3"
           id="chat-prompt"
           onChange={(event) => setPrompt(event.target.value)}
           placeholder="Ask a question or request a board change..."
           value={prompt}
         />
         <button
-          className="mt-3 w-full rounded-full bg-[var(--secondary-purple)] px-5 py-3 text-sm font-semibold text-white transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
+          className="mt-3 flex w-full items-center justify-center gap-2 rounded-full bg-[var(--secondary-purple)] px-5 py-3 text-sm font-semibold text-white transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
           disabled={isSending || !historyLoaded || !prompt.trim()}
           type="submit"
         >
+          {isSending ? (
+            <LoaderCircle aria-hidden="true" className="h-4 w-4 animate-spin" />
+          ) : (
+            <SendHorizontal aria-hidden="true" className="h-4 w-4" />
+          )}
           {isSending ? "Sending..." : "Send message"}
         </button>
       </form>

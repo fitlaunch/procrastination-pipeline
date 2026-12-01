@@ -6,10 +6,12 @@
   --secondary-purple: #753991;
   --navy-dark: #032147;
   --gray-text: #888888;
+  /* Readable body copy: #888888 is under 4.5:1 on white, this is about 6:1. */
+  --text-secondary: #556070;
   --surface: #f7f8fb;
   --surface-strong: #ffffff;
-  --stroke: rgba(3, 33, 71, 0.08);
-  --shadow: 0 18px 40px rgba(3, 33, 71, 0.12);
+  --stroke: rgba(3, 33, 71, 0.1);
+  --shadow: 0 12px 32px rgba(3, 33, 71, 0.08);
 }
 
 @theme inline {
@@ -27,8 +29,20 @@ body {
   color: var(--navy-dark);
   font-family: var(--font-body), "Segoe UI", sans-serif;
   margin: 0;
+  -webkit-font-smoothing: antialiased;
 }
 
 .font-display {
   font-family: var(--font-display), "Segoe UI", sans-serif;
+}
+
+@layer components {
+  .field {
+    @apply w-full rounded-xl border border-[var(--stroke)] bg-white px-3 py-2.5 text-sm leading-6 text-[var(--navy-dark)] outline-none transition placeholder:text-[var(--gray-text)] focus:border-[var(--primary-blue)] focus:ring-3 focus:ring-[var(--primary-blue)]/20;
+  }
+}
+
+:focus-visible {
+  outline: 2px solid var(--primary-blue);
+  outline-offset: 2px;
 }

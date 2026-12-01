@@ -1,6 +1,6 @@
 # Project Management MVP Plan
 
-This plan tracks the MVP implementation in incremental, tested phases. Parts 1–10 are complete. On 2026-11-29 all suites passed: backend pytest (15), frontend Vitest (17), ESLint, the static build, Playwright E2E against the Docker app (23), and both live OpenRouter checks.
+This plan tracks the MVP implementation in incremental, tested phases. Parts 1–11 are complete. On 2026-11-30 all suites passed: backend pytest (15), frontend Vitest (18), ESLint, the static build, Playwright E2E against the Docker app (25), and both live OpenRouter checks.
 
 ## Confirmed MVP decisions
 
@@ -129,7 +129,7 @@ Success criteria:
 - [x] Keep the visible board in sync after successful mutations.
 - [x] Show loading and request errors to the user.
 - [x] Preserve the existing UI and user experience.
-- [x] Keep Edit/Remove controls inside cards with gold outlines, blue dots, and accent hover/press states.
+- [x] Keep Edit/Remove controls inside cards with gold outlines, blue icons (blue dots before Part 11), and accent hover/press states.
 
 Tests:
 - [x] Frontend unit tests for API-backed loading and mutation states.
@@ -192,7 +192,7 @@ Success criteria:
 - [x] Show loading and error states.
 - [x] Refresh the Kanban when a valid structured board update is returned.
 - [x] Allow starting a new chat and switching among the 20 most recent browser-saved chats.
-- [x] Show the AI panel beside the five status columns on laptop-width screens, at approximately two columns wide, and stack it below on smaller screens.
+- [x] Show the AI panel beside the five status columns on laptop-width screens (1280px and up, fixed at 360px wide since Part 11), and stack it below on smaller screens.
 - [x] Keep chat behavior consistent with the local MVP and color scheme.
 
 Tests:
@@ -208,3 +208,24 @@ Success criteria:
 - [x] Chat responses render reliably.
 - [x] AI board updates automatically refresh the visible Kanban.
 - [x] Full unit, integration, and browser suites pass.
+
+## Part 11: UI polish (icons and readability)
+
+- [x] Add `lucide-react` icons to sign-in, header, columns, cards, the new-card form, chat, loading states, and errors. Icons are decorative (`aria-hidden`); accessible names are unchanged.
+- [x] Add `--text-secondary: #556070` for body copy (about 6:1 on white). `#888888` measures about 3.5:1 and is now limited to placeholders and icons.
+- [x] Replace tiny, widely tracked uppercase labels with sentence-case text at 12px or larger.
+- [x] Add a shared `.field` input style in `globals.css` with a visible focus ring, plus a global `:focus-visible` outline.
+- [x] Replace the decorative header (tagline box, column pills, background glows) with a compact bar: logo, title, card count, and Log out.
+- [x] Show Edit/Remove as icon-only buttons at `lg` and up, where five columns plus chat leave cards narrow; keep text labels on smaller screens.
+- [x] Show a pencil on column-title hover; Enter saves a rename.
+- [x] Give chat messages role avatars, a send icon, and spinners for sending and thinking.
+
+Tests:
+- [x] Update the narrow-viewport E2E test to check action icon `color` instead of the old dot `background-color`.
+- [x] Keep the chat beside the board from 1280px (the existing layout E2E test enforces it).
+- [x] Run all suites and review screenshots at 1400px and 390px.
+
+Success criteria:
+- [x] Body text meets WCAG AA contrast.
+- [x] Card titles and column names fit without truncation at 1400px with the chat beside the board.
+- [x] All existing tests pass with no selector changes beyond the icon color check.
