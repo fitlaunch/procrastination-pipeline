@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useSyncExternalStore, type FormEvent } from "react";
+import { CHAT_STORAGE_KEY } from "@/components/ChatSidebar";
 import { KanbanBoard } from "@/components/KanbanBoard";
 
 const authStorageKey = "pm-authenticated";
@@ -41,6 +42,7 @@ export const AuthGate = () => {
 
   const handleLogout = () => {
     sessionStorage.removeItem(authStorageKey);
+    localStorage.removeItem(CHAT_STORAGE_KEY);
     window.dispatchEvent(new Event(authChangeEvent));
   };
 

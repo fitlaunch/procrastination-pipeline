@@ -45,13 +45,15 @@ describe("AuthGate", () => {
     expect(await screen.findByRole("heading", { name: "Kanban Studio" })).toBeInTheDocument();
   });
 
-  it("logs out and clears the stored session", async () => {
+  it("logs out and clears the stored session and saved chats", async () => {
     sessionStorage.setItem("pm-authenticated", "true");
+    localStorage.setItem("pm-ai-chats", "[]");
     render(<AuthGate />);
 
     await userEvent.click(await screen.findByRole("button", { name: "Log out" }));
 
     expect(screen.getByRole("heading", { name: "Sign in" })).toBeInTheDocument();
     expect(sessionStorage.getItem("pm-authenticated")).toBeNull();
+    expect(localStorage.getItem("pm-ai-chats")).toBeNull();
   });
 });

@@ -55,6 +55,33 @@ describe("ChatSidebar", () => {
     expect(await screen.findByText("I updated the board.")).toBeInTheDocument();
   });
 
+  it("sends only the 20 most recent history messages", async () => {
+    const history = Array.from({ length: 30 }, (_, index) => ({
+      role: (index % 2 === 0 ? "user" : "assistant") as "user" | "assistant",
+      content: `Message ${index}`,
+    }));
+    window.localStorage.setItem(
+      "pm-ai-chats",
+      JSON.stringify([
+        { id: "long-chat", title: "Long chat", messages: history, history, updatedAt: 1 },
+      ])
+    );
+    vi.mocked(sendChat).mockResolvedValueOnce({
+      response: "Noted.",
+      board: null,
+      boardUpdated: false,
+    });
+    const user = userEvent.setup();
+    render(<ChatSidebar onBoardUpdated={vi.fn()} />);
+
+    await user.type(screen.getByLabelText("Message the AI assistant"), "Next");
+    await user.click(screen.getByRole("button", { name: "Send message" }));
+
+    await waitFor(() => {
+      expect(sendChat).toHaveBeenCalledWith("Next", history.slice(-20));
+    });
+  });
+
   it("shows loading state and reports request failures", async () => {
     let rejectRequest: (error: Error) => void = () => undefined;
     vi.mocked(sendChat).mockImplementation(

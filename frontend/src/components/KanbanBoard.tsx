@@ -115,8 +115,8 @@ export const KanbanBoard = ({ onLogout }: KanbanBoardProps) => {
     }
 
     const activeId = String(active.id);
-    const nextColumns = moveCard(board.columns, activeId, String(over.id));
-    const targetColumn = nextColumns.find((column) =>
+    const overId = String(over.id);
+    const targetColumn = moveCard(board.columns, activeId, overId).find((column) =>
       column.cardIds.includes(activeId)
     );
     if (!targetColumn) {
@@ -124,11 +124,18 @@ export const KanbanBoard = ({ onLogout }: KanbanBoardProps) => {
     }
     const position = targetColumn.cardIds.indexOf(activeId);
 
-    void runMutation(async () => {
-      await moveCardRequest(activeId, targetColumn.id, position);
-      setBoard((previous) =>
-        previous ? { ...previous, columns: nextColumns } : previous
-      );
+    setBoard((previous) =>
+      previous
+        ? { ...previous, columns: moveCard(previous.columns, activeId, overId) }
+        : previous
+    );
+    void runMutation(() =>
+      moveCardRequest(activeId, targetColumn.id, position)
+    ).then((saved) => {
+      if (!saved) {
+        // Resync with the saved board; the move error stays on screen.
+        getBoard().then(setBoard, () => undefined);
+      }
     });
   };
 

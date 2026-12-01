@@ -19,16 +19,11 @@ const findCardIdByTitle = (board: ApiBoard, title: string) => {
   return card[0];
 };
 
-const dragCardToColumn = async (
-  page: Page,
-  cardTitle: string,
-  targetColumnPosition: number
-) => {
+const dragCard = async (page: Page, cardId: string, targetColumnId: string) => {
   const board = await fetchBoard(page);
-  const cardId = findCardIdByTitle(board, cardTitle);
-  const targetColumn = board.columns[targetColumnPosition];
+  const targetColumn = board.columns.find((column) => column.id === targetColumnId);
   if (!targetColumn) {
-    throw new Error(`Unable to find target column at position ${targetColumnPosition}.`);
+    throw new Error(`Unable to find target column ${targetColumnId}.`);
   }
   const card = page.getByTestId(`card-${cardId}`);
   const targetColumnElement = page.getByTestId(`column-${targetColumn.id}`);
@@ -53,7 +48,23 @@ const dragCardToColumn = async (
     { steps: 12 }
   );
   await page.mouse.up();
-  await expect(targetColumnElement.getByTestId(`card-${cardId}`)).toBeVisible();
+};
+
+const dragCardToColumn = async (
+  page: Page,
+  cardTitle: string,
+  targetColumnPosition: number
+) => {
+  const board = await fetchBoard(page);
+  const cardId = findCardIdByTitle(board, cardTitle);
+  const targetColumn = board.columns[targetColumnPosition];
+  if (!targetColumn) {
+    throw new Error(`Unable to find target column at position ${targetColumnPosition}.`);
+  }
+  await dragCard(page, cardId, targetColumn.id);
+  await expect(
+    page.getByTestId(`column-${targetColumn.id}`).getByTestId(`card-${cardId}`)
+  ).toBeVisible();
 };
 
 const signIn = async (page: Page) => {
@@ -470,3 +481,68 @@ for (const [cardTitle, targetColumnPosition] of [
     await dragCardToColumn(page, cardTitle, targetColumnPosition);
   });
 }
+
+const pickTwoMoves = (board: ApiBoard) => {
+  const sources = board.columns.filter((column) => column.cardIds.length > 0);
+  if (sources.length < 2) {
+    throw new Error("Need cards in at least two columns.");
+  }
+  const targets = board.columns.filter(
+    (column) => column.id !== sources[0].id && column.id !== sources[1].id
+  );
+  return [
+    { cardId: sources[0].cardIds[0], sourceId: sources[0].id, targetId: targets[0].id },
+    { cardId: sources[1].cardIds[0], sourceId: sources[1].id, targetId: targets[1].id },
+  ];
+};
+
+test("keeps overlapping card moves in sync", async ({ page }) => {
+  await page.goto("/");
+  await signIn(page);
+  const [first, second] = pickTwoMoves(await fetchBoard(page));
+
+  let releaseFirstMove: () => void = () => undefined;
+  const firstMoveHeld = new Promise<void>((resolve) => {
+    releaseFirstMove = resolve;
+  });
+  await page.route(`**/api/cards/${first.cardId}/move`, async (route) => {
+    await firstMoveHeld;
+    await route.continue();
+  });
+
+  await dragCard(page, first.cardId, first.targetId);
+  const secondMove = page.waitForResponse(`**/api/cards/${second.cardId}/move`);
+  await dragCard(page, second.cardId, second.targetId);
+  await secondMove;
+  const firstMove = page.waitForResponse(`**/api/cards/${first.cardId}/move`);
+  releaseFirstMove();
+  await firstMove;
+
+  for (const move of [first, second]) {
+    await expect(
+      page.getByTestId(`column-${move.targetId}`).getByTestId(`card-${move.cardId}`)
+    ).toBeVisible();
+  }
+  await page.reload();
+  for (const move of [first, second]) {
+    await expect(
+      page.getByTestId(`column-${move.targetId}`).getByTestId(`card-${move.cardId}`)
+    ).toBeVisible();
+  }
+});
+
+test("restores a card and reports the error when a move fails", async ({ page }) => {
+  await page.goto("/");
+  await signIn(page);
+  const [move] = pickTwoMoves(await fetchBoard(page));
+  await page.route("**/api/cards/*/move", (route) =>
+    route.fulfill({ status: 500, json: { detail: "Move failed." } })
+  );
+
+  await dragCard(page, move.cardId, move.targetId);
+
+  await expect(page.getByRole("alert").filter({ hasText: "Move failed." })).toBeVisible();
+  await expect(
+    page.getByTestId(`column-${move.sourceId}`).getByTestId(`card-${move.cardId}`)
+  ).toBeVisible();
+});

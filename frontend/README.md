@@ -1,15 +1,12 @@
-# Kanban Studio
+# Kanban Studio frontend
 
-## Run
-
-```bash
-npm install
-npm run dev
-```
+Run the app with the Docker start scripts described in the root README. The frontend calls the backend through relative `/api` paths, so `npm run dev` on its own cannot load the board.
 
 ## Tests
 
 ```bash
 npm run test:unit
-npm run test:e2e
+PLAYWRIGHT_BASE_URL=http://localhost:8000 npm run test:e2e
 ```
+
+Point `PLAYWRIGHT_BASE_URL` at a throwaway app container, not one holding real data: the E2E tests change the board.

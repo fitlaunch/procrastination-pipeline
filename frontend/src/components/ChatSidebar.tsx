@@ -15,8 +15,9 @@ type ChatSidebarProps = {
   onBoardUpdated: () => Promise<void>;
 };
 
-const CHAT_STORAGE_KEY = "pm-ai-chats";
+export const CHAT_STORAGE_KEY = "pm-ai-chats";
 const MAX_RECENT_CHATS = 20;
+const MAX_HISTORY_MESSAGES = 20;
 
 const isChatMessage = (value: unknown): value is ChatMessage =>
   typeof value === "object" &&
@@ -140,7 +141,10 @@ export const ChatSidebar = ({ onBoardUpdated }: ChatSidebarProps) => {
     setIsSending(true);
 
     try {
-      const result = await sendChat(message, conversation.history);
+      const result = await sendChat(
+        message,
+        conversation.history.slice(-MAX_HISTORY_MESSAGES)
+      );
       const assistantMessage: ChatMessage = {
         role: "assistant",
         content: result.response,

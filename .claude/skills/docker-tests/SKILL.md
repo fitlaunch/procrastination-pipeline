@@ -17,7 +17,7 @@ docker run --rm -v "${PWD}\frontend:/src:ro" node:22-alpine sh -c "mkdir /app &&
 # Build (includes the static Next.js build), then Playwright E2E against a throwaway app container
 docker build -t pm-app:test .
 docker network create pm-test-net
-docker run -d --name pm-test-app --network pm-test-net --env-file .env -p 8001:8000 pm-app:test
+docker run -d --name pm-test-app --network pm-test-net --env-file .env -p 127.0.0.1:8001:8000 pm-app:test
 docker run --rm --network pm-test-net --ipc=host -v "${PWD}\frontend:/src:ro" -e PLAYWRIGHT_BASE_URL=http://pm-test-app:8000 -e CI=1 mcr.microsoft.com/playwright:v1.58.0-noble sh -c "mkdir /app && cd /src && tar cf - --exclude=node_modules --exclude=out --exclude=test-results --exclude=.next . | tar xf - -C /app && cd /app && npm ci --silent && npx playwright test --reporter=line"
 
 # Live OpenRouter checks (manual, not in the automated suites)
