@@ -10,11 +10,11 @@ import app.openrouter as openrouter_module
 from app.openrouter import OpenRouterUpstreamError, chat_completion
 from app.schemas import (
     AIChatResponse,
-    CreateBoardOperation,
-    DeleteBoardOperation,
-    EditBoardOperation,
-    MoveBoardOperation,
-    RenameBoardOperation,
+    CreateCardOperation,
+    DeleteCardOperation,
+    EditCardOperation,
+    MoveCardOperation,
+    RenameColumnOperation,
 )
 from conftest import card_id_by_title, column_by_title
 
@@ -113,10 +113,10 @@ def test_chat_completion_parses_new_card_fields(monkeypatch) -> None:
     )
 
     edit, delete = result.board_updates
-    assert isinstance(edit, EditBoardOperation)
+    assert isinstance(edit, EditCardOperation)
     assert edit.priority == "high"
     assert edit.due_date == date(2026, 12, 31)
-    assert isinstance(delete, DeleteBoardOperation)
+    assert isinstance(delete, DeleteCardOperation)
 
 
 @pytest.mark.parametrize(
@@ -167,8 +167,8 @@ def test_chat_applies_valid_board_updates(client, board, monkeypatch) -> None:
     calls = fake_ai(
         monkeypatch,
         [
-            RenameBoardOperation(operation="rename_column", column_id=discovery_id, title="Research"),
-            CreateBoardOperation(
+            RenameColumnOperation(operation="rename_column", column_id=discovery_id, title="Research"),
+            CreateCardOperation(
                 operation="create_card",
                 column_id=backlog_id,
                 title="AI created card",
@@ -177,9 +177,9 @@ def test_chat_applies_valid_board_updates(client, board, monkeypatch) -> None:
                 due_date=date(2026, 12, 15),
                 position=0,
             ),
-            EditBoardOperation(operation="edit_card", card_id=card_id, details="Updated by AI", priority="low"),
-            MoveBoardOperation(operation="move_card", card_id=card_id, column_id=discovery_id, position=0),
-            DeleteBoardOperation(operation="delete_card", card_id=removed_id),
+            EditCardOperation(operation="edit_card", card_id=card_id, details="Updated by AI", priority="low"),
+            MoveCardOperation(operation="move_card", card_id=card_id, column_id=discovery_id, position=0),
+            DeleteCardOperation(operation="delete_card", card_id=removed_id),
         ],
         response="Updated the board.",
         expected_prompt="Update my board",
@@ -214,7 +214,7 @@ def test_ai_move_inserts_before_existing_destination_cards(client, board, monkey
     discovery_id = column_by_title(board, "Discovery")["id"]
     fake_ai(
         monkeypatch,
-        [MoveBoardOperation(operation="move_card", card_id=card_id, column_id=discovery_id, position=0)],
+        [MoveCardOperation(operation="move_card", card_id=card_id, column_id=discovery_id, position=0)],
     )
 
     response = client.post(f"/api/boards/{board['id']}/chat", json={"prompt": "Move the first card"})
@@ -237,11 +237,11 @@ def test_chat_only_response_does_not_change_board(client, board, monkeypatch) ->
     "updates",
     [
         [
-            RenameBoardOperation(operation="rename_column", column_id="missing", title="Wrong"),
-            CreateBoardOperation(operation="create_card", column_id="missing", title="Nope"),
+            RenameColumnOperation(operation="rename_column", column_id="missing", title="Wrong"),
+            CreateCardOperation(operation="create_card", column_id="missing", title="Nope"),
         ],
-        [EditBoardOperation(operation="edit_card", card_id="missing", title="Nope")],
-        [DeleteBoardOperation(operation="delete_card", card_id="missing")],
+        [EditCardOperation(operation="edit_card", card_id="missing", title="Nope")],
+        [DeleteCardOperation(operation="delete_card", card_id="missing")],
     ],
 )
 def test_invalid_ai_operations_do_not_change_board(client, board, monkeypatch, updates) -> None:
@@ -258,9 +258,9 @@ def test_partially_valid_ai_batch_changes_nothing(client, board, monkeypatch) ->
     fake_ai(
         monkeypatch,
         [
-            EditBoardOperation(operation="edit_card", card_id=card_id, title="Changed"),
-            DeleteBoardOperation(operation="delete_card", card_id=card_id),
-            MoveBoardOperation(
+            EditCardOperation(operation="edit_card", card_id=card_id, title="Changed"),
+            DeleteCardOperation(operation="delete_card", card_id=card_id),
+            MoveCardOperation(
                 operation="move_card", card_id=card_id, column_id=board["columns"][1]["id"], position=0
             ),
         ],
@@ -275,7 +275,7 @@ def test_partially_valid_ai_batch_changes_nothing(client, board, monkeypatch) ->
 def test_ai_cannot_touch_cards_on_another_board(client, board, monkeypatch) -> None:
     second_id = client.post("/api/boards", json={"name": "Second"}).json()["id"]
     card_id = card_id_by_title(board, "Align roadmap themes")
-    fake_ai(monkeypatch, [DeleteBoardOperation(operation="delete_card", card_id=card_id)])
+    fake_ai(monkeypatch, [DeleteCardOperation(operation="delete_card", card_id=card_id)])
 
     response = client.post(f"/api/boards/{second_id}/chat", json={"prompt": "Delete it"})
 

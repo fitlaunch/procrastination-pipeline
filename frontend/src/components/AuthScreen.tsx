@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { login, register, type User } from "@/lib/api";
+import { errorMessage } from "@/lib/errors";
 
 type AuthScreenProps = {
   onAuthenticated: (user: User) => void;
@@ -26,6 +27,7 @@ export const AuthScreen = ({ onAuthenticated }: AuthScreenProps) => {
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const isRegister = mode === "register";
+  const SubmitIcon = isRegister ? UserPlus : LogIn;
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -38,7 +40,7 @@ export const AuthScreen = ({ onAuthenticated }: AuthScreenProps) => {
           : await login(username, password)
       );
     } catch (requestError) {
-      setError(requestError instanceof Error ? requestError.message : "Unable to sign in.");
+      setError(errorMessage(requestError, "Unable to sign in."));
       setIsSubmitting(false);
     }
   };
@@ -133,10 +135,8 @@ export const AuthScreen = ({ onAuthenticated }: AuthScreenProps) => {
           <button className="btn-primary w-full py-3" disabled={isSubmitting} type="submit">
             {isSubmitting ? (
               <LoaderCircle aria-hidden="true" className="h-4 w-4 animate-spin" />
-            ) : isRegister ? (
-              <UserPlus aria-hidden="true" className="h-4 w-4" />
             ) : (
-              <LogIn aria-hidden="true" className="h-4 w-4" />
+              <SubmitIcon aria-hidden="true" className="h-4 w-4" />
             )}
             {isRegister ? "Create account" : "Sign in"}
           </button>

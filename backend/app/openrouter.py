@@ -1,6 +1,6 @@
 import asyncio
-import os
 import json
+import os
 from datetime import date
 
 import httpx
@@ -15,6 +15,101 @@ OPENROUTER_TOTAL_TIMEOUT_SECONDS = 60.0
 
 PRIORITY_SCHEMA = {"type": ["string", "null"], "enum": ["low", "medium", "high", None]}
 DUE_DATE_SCHEMA = {"type": ["string", "null"], "format": "date"}
+
+RESPONSE_FORMAT = {
+    "type": "json_schema",
+    "json_schema": {
+        "name": "kanban_chat_response",
+        "strict": True,
+        "schema": {
+            "type": "object",
+            "additionalProperties": False,
+            "properties": {
+                "response": {"type": "string"},
+                "board_updates": {
+                    "type": "array",
+                    "items": {
+                        "oneOf": [
+                            {
+                                "type": "object",
+                                "additionalProperties": False,
+                                "properties": {
+                                    "operation": {"type": "string", "const": "create_card"},
+                                    "column_id": {"type": "string"},
+                                    "title": {"type": "string", "minLength": 1},
+                                    "details": {"type": "string"},
+                                    "priority": PRIORITY_SCHEMA,
+                                    "due_date": DUE_DATE_SCHEMA,
+                                    "position": {"type": ["integer", "null"], "minimum": 0},
+                                },
+                                "required": [
+                                    "operation",
+                                    "column_id",
+                                    "title",
+                                    "details",
+                                    "priority",
+                                    "due_date",
+                                    "position",
+                                ],
+                            },
+                            {
+                                "type": "object",
+                                "additionalProperties": False,
+                                "properties": {
+                                    "operation": {"type": "string", "const": "edit_card"},
+                                    "card_id": {"type": "string"},
+                                    "title": {"type": ["string", "null"], "minLength": 1},
+                                    "details": {"type": ["string", "null"]},
+                                    "priority": PRIORITY_SCHEMA,
+                                    "due_date": DUE_DATE_SCHEMA,
+                                },
+                                "required": [
+                                    "operation",
+                                    "card_id",
+                                    "title",
+                                    "details",
+                                    "priority",
+                                    "due_date",
+                                ],
+                            },
+                            {
+                                "type": "object",
+                                "additionalProperties": False,
+                                "properties": {
+                                    "operation": {"type": "string", "const": "delete_card"},
+                                    "card_id": {"type": "string"},
+                                },
+                                "required": ["operation", "card_id"],
+                            },
+                            {
+                                "type": "object",
+                                "additionalProperties": False,
+                                "properties": {
+                                    "operation": {"type": "string", "const": "rename_column"},
+                                    "column_id": {"type": "string"},
+                                    "title": {"type": "string", "minLength": 1},
+                                },
+                                "required": ["operation", "column_id", "title"],
+                            },
+                            {
+                                "type": "object",
+                                "additionalProperties": False,
+                                "properties": {
+                                    "operation": {"type": "string", "const": "move_card"},
+                                    "card_id": {"type": "string"},
+                                    "column_id": {"type": "string"},
+                                    "position": {"type": "integer", "minimum": 0},
+                                },
+                                "required": ["operation", "card_id", "column_id", "position"],
+                            },
+                        ]
+                    },
+                },
+            },
+            "required": ["response", "board_updates"],
+        },
+    },
+}
 
 
 class OpenRouterConfigurationError(RuntimeError):
@@ -34,9 +129,7 @@ async def chat_completion(
 ) -> AIChatResponse:
     api_key = os.environ.get("OPENROUTER_API_KEY")
     if not api_key:
-        raise OpenRouterConfigurationError(
-            "OPENROUTER_API_KEY is not configured."
-        )
+        raise OpenRouterConfigurationError("OPENROUTER_API_KEY is not configured.")
 
     context = (
         "You manage the user's Kanban board. "
@@ -60,153 +153,40 @@ async def chat_completion(
     messages.extend(history or [])
     messages.append({"role": "user", "content": prompt})
 
-    response_format = {
-        "type": "json_schema",
-        "json_schema": {
-            "name": "kanban_chat_response",
-            "strict": True,
-            "schema": {
-                "type": "object",
-                "additionalProperties": False,
-                "properties": {
-                    "response": {"type": "string"},
-                    "board_updates": {
-                        "type": "array",
-                        "items": {
-                            "oneOf": [
-                                {
-                                    "type": "object",
-                                    "additionalProperties": False,
-                                    "properties": {
-                                        "operation": {"type": "string", "const": "create_card"},
-                                        "column_id": {"type": "string"},
-                                        "title": {"type": "string", "minLength": 1},
-                                        "details": {"type": "string"},
-                                        "priority": PRIORITY_SCHEMA,
-                                        "due_date": DUE_DATE_SCHEMA,
-                                        "position": {"type": ["integer", "null"], "minimum": 0},
-                                    },
-                                    "required": [
-                                        "operation",
-                                        "column_id",
-                                        "title",
-                                        "details",
-                                        "priority",
-                                        "due_date",
-                                        "position",
-                                    ],
-                                },
-                                {
-                                    "type": "object",
-                                    "additionalProperties": False,
-                                    "properties": {
-                                        "operation": {"type": "string", "const": "edit_card"},
-                                        "card_id": {"type": "string"},
-                                        "title": {"type": ["string", "null"], "minLength": 1},
-                                        "details": {"type": ["string", "null"]},
-                                        "priority": PRIORITY_SCHEMA,
-                                        "due_date": DUE_DATE_SCHEMA,
-                                    },
-                                    "required": [
-                                        "operation",
-                                        "card_id",
-                                        "title",
-                                        "details",
-                                        "priority",
-                                        "due_date",
-                                    ],
-                                },
-                                {
-                                    "type": "object",
-                                    "additionalProperties": False,
-                                    "properties": {
-                                        "operation": {"type": "string", "const": "delete_card"},
-                                        "card_id": {"type": "string"},
-                                    },
-                                    "required": ["operation", "card_id"],
-                                },
-                                {
-                                    "type": "object",
-                                    "additionalProperties": False,
-                                    "properties": {
-                                        "operation": {"type": "string", "const": "rename_column"},
-                                        "column_id": {"type": "string"},
-                                        "title": {"type": "string", "minLength": 1},
-                                    },
-                                    "required": ["operation", "column_id", "title"],
-                                },
-                                {
-                                    "type": "object",
-                                    "additionalProperties": False,
-                                    "properties": {
-                                        "operation": {"type": "string", "const": "move_card"},
-                                        "card_id": {"type": "string"},
-                                        "column_id": {"type": "string"},
-                                        "position": {"type": "integer", "minimum": 0},
-                                    },
-                                    "required": ["operation", "card_id", "column_id", "position"],
-                                },
-                            ]
-                        },
-                    },
-                },
-                "required": ["response", "board_updates"],
-            },
-        },
-    }
-
     try:
         async with asyncio.timeout(OPENROUTER_TOTAL_TIMEOUT_SECONDS):
             async with httpx.AsyncClient(
-                base_url=OPENROUTER_BASE_URL,
-                transport=transport,
-                timeout=30.0,
+                base_url=OPENROUTER_BASE_URL, transport=transport, timeout=30.0
             ) as client:
-                try:
-                    response = await client.post(
-                        "/chat/completions",
-                        headers={
-                            "Authorization": f"Bearer {api_key}",
-                        },
-                        json={
-                            "model": OPENROUTER_MODEL,
-                            "messages": messages,
-                            "response_format": response_format,
-                        },
-                    )
-                except httpx.TimeoutException as error:
-                    raise OpenRouterUpstreamError(
-                        "OpenRouter request timed out."
-                    ) from error
-                except httpx.HTTPError as error:
-                    raise OpenRouterUpstreamError(
-                        "OpenRouter request failed."
-                    ) from error
+                response = await client.post(
+                    "/chat/completions",
+                    headers={"Authorization": f"Bearer {api_key}"},
+                    json={
+                        "model": OPENROUTER_MODEL,
+                        "messages": messages,
+                        "response_format": RESPONSE_FORMAT,
+                    },
+                )
     except TimeoutError as error:
         raise OpenRouterUpstreamError(
-            "OpenRouter request exceeded the "
-            f"{OPENROUTER_TOTAL_TIMEOUT_SECONDS:g}-second time limit."
+            f"OpenRouter request exceeded the {OPENROUTER_TOTAL_TIMEOUT_SECONDS:g}-second time limit."
         ) from error
+    except httpx.TimeoutException as error:
+        raise OpenRouterUpstreamError("OpenRouter request timed out.") from error
+    except httpx.HTTPError as error:
+        raise OpenRouterUpstreamError("OpenRouter request failed.") from error
 
     if response.status_code >= 400:
-        raise OpenRouterUpstreamError(
-            f"OpenRouter returned status {response.status_code}."
-        )
+        raise OpenRouterUpstreamError(f"OpenRouter returned status {response.status_code}.")
 
     try:
         content = response.json()["choices"][0]["message"]["content"]
     except (KeyError, IndexError, TypeError, ValueError) as error:
-        raise OpenRouterUpstreamError(
-            "OpenRouter returned an invalid response."
-        ) from error
+        raise OpenRouterUpstreamError("OpenRouter returned an invalid response.") from error
 
     if not isinstance(content, str) or not content.strip():
-        raise OpenRouterUpstreamError(
-            "OpenRouter returned an empty response."
-        )
+        raise OpenRouterUpstreamError("OpenRouter returned an empty response.")
     try:
         return AIChatResponse.model_validate_json(content)
     except (ValidationError, json.JSONDecodeError) as error:
-        raise OpenRouterUpstreamError(
-            "OpenRouter returned an invalid structured response."
-        ) from error
+        raise OpenRouterUpstreamError("OpenRouter returned an invalid structured response.") from error

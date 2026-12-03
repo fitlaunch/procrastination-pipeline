@@ -1,3 +1,8 @@
+from fastapi.testclient import TestClient
+
+from app.main import create_app
+
+
 def test_routes_require_a_session(anon_client) -> None:
     assert anon_client.get("/api/auth/me").status_code == 401
     assert anon_client.get("/api/boards").status_code == 401
@@ -76,10 +81,7 @@ def test_updates_profile_and_theme(client) -> None:
     assert client.patch("/api/auth/me", json={"theme": "sepia"}).status_code == 422
 
 
-def test_change_password_signs_out_other_sessions(client, anon_client, database_path) -> None:
-    from fastapi.testclient import TestClient
-    from app.main import create_app
-
+def test_change_password_signs_out_other_sessions(client, database_path) -> None:
     with TestClient(create_app(database_path)) as second_device:
         second_device.post("/api/auth/login", json={"username": "user", "password": "password"})
 

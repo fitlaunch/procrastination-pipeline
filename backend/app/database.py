@@ -175,17 +175,10 @@ def seed_demo_user(connection: sqlite3.Connection) -> None:
             user_id = create_user(
                 connection, DEMO_USERNAME, DEMO_PASSWORD, DEMO_DISPLAY_NAME, DEMO_USER_ID
             )
-        else:
-            user_id = user["id"]
-            # Databases from before accounts existed hold the demo user without a password.
-            if not user["password_hash"]:
-                connection.execute(
-                    "UPDATE users SET password_hash = ?, display_name = ? WHERE id = ?",
-                    (hash_password(DEMO_PASSWORD), DEMO_DISPLAY_NAME, user_id),
-                )
-
-        has_board = connection.execute(
-            "SELECT 1 FROM boards WHERE user_id = ?", (user_id,)
-        ).fetchone()
-        if user is None and has_board is None:
             create_board(connection, user_id, "Product launch", with_samples=True)
+        # Databases from before accounts existed hold the demo user without a password.
+        elif not user["password_hash"]:
+            connection.execute(
+                "UPDATE users SET password_hash = ?, display_name = ? WHERE id = ?",
+                (hash_password(DEMO_PASSWORD), DEMO_DISPLAY_NAME, user["id"]),
+            )

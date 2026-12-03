@@ -7,8 +7,9 @@ type CardFormProps = {
   initial: CardFields;
   submitLabel: string;
   labelPrefix?: string;
+  // Resolves true when saved, which closes the form; on failure the form stays open.
   onSubmit: (fields: CardFields) => Promise<boolean>;
-  onCancel: () => void;
+  onClose: () => void;
 };
 
 export const emptyCardFields: CardFields = {
@@ -18,7 +19,7 @@ export const emptyCardFields: CardFields = {
   dueDate: null,
 };
 
-export const CardForm = ({ initial, submitLabel, labelPrefix = "", onSubmit, onCancel }: CardFormProps) => {
+export const CardForm = ({ initial, submitLabel, labelPrefix = "", onSubmit, onClose }: CardFormProps) => {
   const [fields, setFields] = useState(initial);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -34,7 +35,7 @@ export const CardForm = ({ initial, submitLabel, labelPrefix = "", onSubmit, onC
     const saved = await onSubmit({ ...fields, title, details: fields.details.trim() });
     setIsSubmitting(false);
     if (saved) {
-      setFields(initial);
+      onClose();
     }
   };
 
@@ -94,7 +95,7 @@ export const CardForm = ({ initial, submitLabel, labelPrefix = "", onSubmit, onC
           )}
           {isSubmitting ? "Saving..." : submitLabel}
         </button>
-        <button className="btn-secondary px-3" onClick={onCancel} type="button">
+        <button className="btn-secondary px-3" onClick={onClose} type="button">
           <X aria-hidden="true" className="h-4 w-4" />
           Cancel
         </button>

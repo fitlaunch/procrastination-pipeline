@@ -122,14 +122,14 @@ class MoveCardRequest(ApiModel):
     position: int = Field(ge=0)
 
 
-class ChatRequest(ApiModel):
-    prompt: str = Field(min_length=1)
-    history: list["ChatHistoryMessage"] = Field(default_factory=list)
-
-
 class ChatHistoryMessage(ApiModel):
     role: Literal["user", "assistant"]
     content: str = Field(min_length=1)
+
+
+class ChatRequest(ApiModel):
+    prompt: str = Field(min_length=1)
+    history: list[ChatHistoryMessage] = Field(default_factory=list)
 
 
 class ChatResponse(ApiModel):
@@ -138,7 +138,7 @@ class ChatResponse(ApiModel):
     board_updated: bool = False
 
 
-class CreateBoardOperation(ApiModel):
+class CreateCardOperation(ApiModel):
     operation: Literal["create_card"]
     column_id: str
     title: str = Field(min_length=1)
@@ -148,7 +148,7 @@ class CreateBoardOperation(ApiModel):
     position: int | None = Field(default=None, ge=0)
 
 
-class EditBoardOperation(ApiModel):
+class EditCardOperation(ApiModel):
     operation: Literal["edit_card"]
     card_id: str
     title: str | None = Field(default=None, min_length=1)
@@ -166,30 +166,30 @@ class EditBoardOperation(ApiModel):
         return self
 
 
-class RenameBoardOperation(ApiModel):
+class RenameColumnOperation(ApiModel):
     operation: Literal["rename_column"]
     column_id: str
     title: str = Field(min_length=1)
 
 
-class MoveBoardOperation(ApiModel):
+class MoveCardOperation(ApiModel):
     operation: Literal["move_card"]
     card_id: str
     column_id: str
     position: int = Field(ge=0)
 
 
-class DeleteBoardOperation(ApiModel):
+class DeleteCardOperation(ApiModel):
     operation: Literal["delete_card"]
     card_id: str
 
 
 BoardOperation = (
-    CreateBoardOperation
-    | EditBoardOperation
-    | RenameBoardOperation
-    | MoveBoardOperation
-    | DeleteBoardOperation
+    CreateCardOperation
+    | EditCardOperation
+    | RenameColumnOperation
+    | MoveCardOperation
+    | DeleteCardOperation
 )
 
 

@@ -1,7 +1,7 @@
-import { expect, test } from "@playwright/test";
-import { registerUser } from "./helpers";
+import { expect, test, type Page } from "@playwright/test";
+import { PASSWORD, registerUser, signInWithForm } from "./helpers";
 
-const html = (page: import("@playwright/test").Page) => page.locator("html");
+const html = (page: Page) => page.locator("html");
 
 test("toggles day and night colors from the sign-in screen", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "light" });
@@ -40,9 +40,7 @@ test("saves the theme to the account and restores it on another device", async (
   const otherDevice = await browser.newContext({ colorScheme: "light" });
   const otherPage = await otherDevice.newPage();
   await otherPage.goto("/");
-  await otherPage.getByLabel("Username").fill(username);
-  await otherPage.getByLabel("Password").fill("e2e-password");
-  await otherPage.getByRole("button", { name: "Sign in" }).click();
+  await signInWithForm(otherPage, username, PASSWORD);
   await expect(html(otherPage)).toHaveAttribute("data-theme", "dark");
   await otherDevice.close();
 });

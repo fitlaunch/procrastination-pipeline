@@ -78,93 +78,47 @@ export const moveItem = <T>(items: T[], from: number, to: number): T[] => {
   return next;
 };
 
-const isColumnId = (columns: Column[], id: string) =>
-  columns.some((column) => column.id === id);
+// A column id resolves to that column; a card id resolves to the column holding it.
+const findColumn = (columns: Column[], id: string) =>
+  columns.find((column) => column.id === id) ??
+  columns.find((column) => column.cardIds.includes(id));
 
-const findColumnId = (columns: Column[], id: string) => {
-  if (isColumnId(columns, id)) {
-    return id;
-  }
-  return columns.find((column) => column.cardIds.includes(id))?.id;
-};
-
+// Dropping on a card takes its place; dropping on a column moves the card to the end.
 export const moveCard = (
   columns: Column[],
   activeId: string,
   overId: string
 ): Column[] => {
-  const activeColumnId = findColumnId(columns, activeId);
-  const overColumnId = findColumnId(columns, overId);
-
-  if (!activeColumnId || !overColumnId) {
+  const activeColumn = findColumn(columns, activeId);
+  const overColumn = findColumn(columns, overId);
+  const activeIndex = activeColumn?.cardIds.indexOf(activeId) ?? -1;
+  if (!activeColumn || !overColumn || activeIndex === -1) {
     return columns;
   }
+  const overIndex = overColumn.cardIds.indexOf(overId);
 
-  const activeColumn = columns.find((column) => column.id === activeColumnId);
-  const overColumn = columns.find((column) => column.id === overColumnId);
-
-  if (!activeColumn || !overColumn) {
-    return columns;
-  }
-
-  const isOverColumn = isColumnId(columns, overId);
-
-  if (activeColumnId === overColumnId) {
-    if (isOverColumn) {
-      const nextCardIds = activeColumn.cardIds.filter(
-        (cardId) => cardId !== activeId
-      );
-      nextCardIds.push(activeId);
-      return columns.map((column) =>
-        column.id === activeColumnId
-          ? { ...column, cardIds: nextCardIds }
-          : column
-      );
-    }
-
-    const oldIndex = activeColumn.cardIds.indexOf(activeId);
-    const newIndex = activeColumn.cardIds.indexOf(overId);
-
-    if (oldIndex === -1 || newIndex === -1 || oldIndex === newIndex) {
+  if (activeColumn.id === overColumn.id) {
+    const targetIndex = overIndex === -1 ? activeColumn.cardIds.length - 1 : overIndex;
+    if (targetIndex === activeIndex) {
       return columns;
     }
-
-    const nextCardIds = [...activeColumn.cardIds];
-    nextCardIds.splice(oldIndex, 1);
-    nextCardIds.splice(newIndex, 0, activeId);
-
     return columns.map((column) =>
-      column.id === activeColumnId
-        ? { ...column, cardIds: nextCardIds }
+      column.id === activeColumn.id
+        ? { ...column, cardIds: moveItem(column.cardIds, activeIndex, targetIndex) }
         : column
     );
   }
 
-  const activeIndex = activeColumn.cardIds.indexOf(activeId);
-  if (activeIndex === -1) {
-    return columns;
-  }
-
-  const nextActiveCardIds = [...activeColumn.cardIds];
-  nextActiveCardIds.splice(activeIndex, 1);
-
   const nextOverCardIds = [...overColumn.cardIds];
-  if (isOverColumn) {
-    nextOverCardIds.push(activeId);
-  } else {
-    const overIndex = overColumn.cardIds.indexOf(overId);
-    const insertIndex = overIndex === -1 ? nextOverCardIds.length : overIndex;
-    nextOverCardIds.splice(insertIndex, 0, activeId);
-  }
+  nextOverCardIds.splice(overIndex === -1 ? nextOverCardIds.length : overIndex, 0, activeId);
 
   return columns.map((column) => {
-    if (column.id === activeColumnId) {
-      return { ...column, cardIds: nextActiveCardIds };
+    if (column.id === activeColumn.id) {
+      return { ...column, cardIds: column.cardIds.filter((cardId) => cardId !== activeId) };
     }
-    if (column.id === overColumnId) {
+    if (column.id === overColumn.id) {
       return { ...column, cardIds: nextOverCardIds };
     }
     return column;
   });
 };
-

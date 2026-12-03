@@ -15,14 +15,8 @@ export const NewCardForm = ({ onAdd }: NewCardFormProps) => {
       {isOpen ? (
         <CardForm
           initial={emptyCardFields}
-          onCancel={() => setIsOpen(false)}
-          onSubmit={async (fields) => {
-            const saved = await onAdd(fields);
-            if (saved) {
-              setIsOpen(false);
-            }
-            return saved;
-          }}
+          onClose={() => setIsOpen(false)}
+          onSubmit={onAdd}
           submitLabel="Add card"
         />
       ) : (

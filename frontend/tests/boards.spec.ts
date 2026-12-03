@@ -1,11 +1,13 @@
 import { expect, test, type Page } from "@playwright/test";
 import {
+  PASSWORD,
   columns,
   dragCard,
   fetchBoard,
   fetchBoards,
   findCardIdByTitle,
   registerUser,
+  signInWithForm,
   type ApiBoard,
 } from "./helpers";
 
@@ -177,9 +179,7 @@ test.describe("cards", () => {
     await addCard(page, 0, "Survives logout");
 
     await page.getByRole("button", { name: "Log out" }).click();
-    await page.getByLabel("Username").fill(username);
-    await page.getByLabel("Password").fill("e2e-password");
-    await page.getByRole("button", { name: "Sign in" }).click();
+    await signInWithForm(page, username, PASSWORD);
     await expect(page.getByText("Survives logout", { exact: true })).toBeVisible();
   });
 

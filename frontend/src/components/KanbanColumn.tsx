@@ -63,12 +63,12 @@ export const KanbanColumn = ({
             defaultValue={column.title}
             maxLength={60}
             onBlur={(event) => {
-              const nextTitle = event.currentTarget.value.trim();
+              const input = event.currentTarget;
+              const nextTitle = input.value.trim();
               if (!nextTitle || nextTitle === column.title) {
-                event.currentTarget.value = column.title;
+                input.value = column.title;
                 return;
               }
-              const input = event.currentTarget;
               void onRename(column.id, nextTitle).then((saved) => {
                 if (!saved) {
                   input.value = column.title;

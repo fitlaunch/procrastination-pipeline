@@ -3,6 +3,7 @@
 import { useState, type FormEvent, type ReactNode } from "react";
 import { ArrowLeft, CircleAlert, CircleCheck, KeyRound, Palette, Trash2, UserRound } from "lucide-react";
 import { changePassword, deleteAccount, updateProfile, type User } from "@/lib/api";
+import { errorMessage } from "@/lib/errors";
 import { setTheme, useTheme, type Theme } from "@/lib/theme";
 
 type AccountSettingsProps = {
@@ -20,8 +21,10 @@ const themeOptions: { value: Theme; label: string; hint: string }[] = [
   { value: "system", label: "Match system", hint: "Follow your device" },
 ];
 
-const errorMessage = (error: unknown) =>
-  error instanceof Error ? error.message : "Something went wrong.";
+const failure = (error: unknown): Feedback => ({
+  kind: "error",
+  message: errorMessage(error, "Something went wrong."),
+});
 
 const FeedbackMessage = ({ feedback }: { feedback: Feedback }) =>
   feedback &&
@@ -79,7 +82,7 @@ export const AccountSettings = ({ user, onUserChange, onAccountDeleted, onClose 
       onUserChange(await updateProfile({ displayName: displayName.trim() }));
       setProfileFeedback({ kind: "success", message: "Profile saved." });
     } catch (error) {
-      setProfileFeedback({ kind: "error", message: errorMessage(error) });
+      setProfileFeedback(failure(error));
     }
   };
 
@@ -89,7 +92,7 @@ export const AccountSettings = ({ user, onUserChange, onAccountDeleted, onClose 
       onUserChange(await updateProfile({ theme: nextTheme }));
       setThemeFeedback(null);
     } catch (error) {
-      setThemeFeedback({ kind: "error", message: errorMessage(error) });
+      setThemeFeedback(failure(error));
     }
   };
 
@@ -101,7 +104,7 @@ export const AccountSettings = ({ user, onUserChange, onAccountDeleted, onClose 
       setNewPassword("");
       setPasswordFeedback({ kind: "success", message: "Password changed. Other devices were signed out." });
     } catch (error) {
-      setPasswordFeedback({ kind: "error", message: errorMessage(error) });
+      setPasswordFeedback(failure(error));
     }
   };
 
@@ -114,7 +117,7 @@ export const AccountSettings = ({ user, onUserChange, onAccountDeleted, onClose 
       await deleteAccount(deletePassword);
       onAccountDeleted();
     } catch (error) {
-      setDeleteFeedback({ kind: "error", message: errorMessage(error) });
+      setDeleteFeedback(failure(error));
     }
   };
 

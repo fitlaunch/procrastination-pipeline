@@ -8,6 +8,8 @@ vi.mock("@/lib/api", () => ({
   sendChat: vi.fn(),
 }));
 
+const reply = (response: string, boardUpdated = false) => ({ response, board: null, boardUpdated });
+
 beforeEach(() => {
   vi.clearAllMocks();
   window.localStorage.clear();
@@ -16,16 +18,8 @@ beforeEach(() => {
 describe("ChatSidebar", () => {
   it("displays messages and sends conversation history", async () => {
     vi.mocked(sendChat)
-      .mockResolvedValueOnce({
-        response: "Your next focus is analytics.",
-        board: null,
-        boardUpdated: false,
-      })
-      .mockResolvedValueOnce({
-        response: "I updated the board.",
-        board: null,
-        boardUpdated: true,
-      });
+      .mockResolvedValueOnce(reply("Your next focus is analytics."))
+      .mockResolvedValueOnce(reply("I updated the board.", true));
     const onBoardUpdated = vi.fn().mockResolvedValue(undefined);
     const user = userEvent.setup();
     render(<ChatSidebar boardId="board-1" onBoardUpdated={onBoardUpdated} />);
@@ -66,11 +60,7 @@ describe("ChatSidebar", () => {
         { id: "long-chat", title: "Long chat", messages: history, history, updatedAt: 1 },
       ])
     );
-    vi.mocked(sendChat).mockResolvedValueOnce({
-      response: "Noted.",
-      board: null,
-      boardUpdated: false,
-    });
+    vi.mocked(sendChat).mockResolvedValueOnce(reply("Noted."));
     const user = userEvent.setup();
     render(<ChatSidebar boardId="board-1" onBoardUpdated={vi.fn()} />);
 
@@ -112,16 +102,8 @@ describe("ChatSidebar", () => {
 
   it("starts a fresh chat and restores a selected recent chat", async () => {
     vi.mocked(sendChat)
-      .mockResolvedValueOnce({
-        response: "First answer.",
-        board: null,
-        boardUpdated: false,
-      })
-      .mockResolvedValueOnce({
-        response: "Second answer.",
-        board: null,
-        boardUpdated: false,
-      });
+      .mockResolvedValueOnce(reply("First answer."))
+      .mockResolvedValueOnce(reply("Second answer."));
     const user = userEvent.setup();
     const { unmount } = render(<ChatSidebar boardId="board-1" onBoardUpdated={vi.fn()} />);
     const prompt = screen.getByLabelText("Message the AI assistant");

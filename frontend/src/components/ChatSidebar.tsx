@@ -13,6 +13,7 @@ import {
   User,
 } from "lucide-react";
 import { sendChat, type ChatMessage } from "@/lib/api";
+import { errorMessage } from "@/lib/errors";
 
 type ChatConversation = {
   id: string;
@@ -27,15 +28,16 @@ type ChatSidebarProps = {
   onBoardUpdated: () => Promise<void>;
 };
 
-export const CHAT_STORAGE_PREFIX = "pm-ai-chats:";
+const CHAT_STORAGE_PREFIX = "pm-ai-chats:";
 
-export const chatStorageKey = (boardId: string) => `${CHAT_STORAGE_PREFIX}${boardId}`;
+const chatStorageKey = (boardId: string) => `${CHAT_STORAGE_PREFIX}${boardId}`;
 
 export const clearSavedChats = () => {
   Object.keys(localStorage)
     .filter((key) => key.startsWith(CHAT_STORAGE_PREFIX))
     .forEach((key) => localStorage.removeItem(key));
 };
+
 const MAX_RECENT_CHATS = 20;
 const MAX_HISTORY_MESSAGES = 20;
 
@@ -115,14 +117,9 @@ export const ChatSidebar = ({ boardId, onBoardUpdated }: ChatSidebarProps) => {
 
   const activeChat = chats.find((chat) => chat.id === activeChatId);
 
-  const startNewChat = () => {
-    setActiveChatId(null);
-    setPrompt("");
-    setError(null);
-  };
-
-  const selectChat = (chat: ChatConversation) => {
-    setActiveChatId(chat.id);
+  // A null id starts a new chat.
+  const selectChat = (chatId: string | null) => {
+    setActiveChatId(chatId);
     setPrompt("");
     setError(null);
   };
@@ -134,15 +131,13 @@ export const ChatSidebar = ({ boardId, onBoardUpdated }: ChatSidebarProps) => {
       return;
     }
 
-    const conversation =
-      activeChat ??
-      ({
-        id: createChatId(),
-        title: createChatTitle(message),
-        messages: [],
-        history: [],
-        updatedAt: Date.now(),
-      } satisfies ChatConversation);
+    const conversation: ChatConversation = activeChat ?? {
+      id: createChatId(),
+      title: createChatTitle(message),
+      messages: [],
+      history: [],
+      updatedAt: Date.now(),
+    };
     const userMessage: ChatMessage = { role: "user", content: message };
     const conversationWithUser = {
       ...conversation,
@@ -189,11 +184,7 @@ export const ChatSidebar = ({ boardId, onBoardUpdated }: ChatSidebarProps) => {
         await onBoardUpdated();
       }
     } catch (requestError) {
-      setError(
-        requestError instanceof Error
-          ? requestError.message
-          : "Unable to send your message."
-      );
+      setError(errorMessage(requestError, "Unable to send your message."));
     } finally {
       setIsSending(false);
     }
@@ -225,7 +216,7 @@ export const ChatSidebar = ({ boardId, onBoardUpdated }: ChatSidebarProps) => {
           aria-label="Start a new chat"
           className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-[var(--stroke)] text-[var(--secondary-purple)] transition hover:border-[var(--accent-yellow)] hover:bg-[var(--surface-muted)] disabled:opacity-50"
           disabled={isSending || !historyLoaded}
-          onClick={startNewChat}
+          onClick={() => selectChat(null)}
           title="Start a new chat"
           type="button"
         >
@@ -253,7 +244,7 @@ export const ChatSidebar = ({ boardId, onBoardUpdated }: ChatSidebarProps) => {
                       : "text-[var(--text-secondary)] hover:bg-[var(--surface-muted)] hover:text-[var(--text-primary)]"
                   }`}
                   disabled={isSending}
-                  onClick={() => selectChat(chat)}
+                  onClick={() => selectChat(chat.id)}
                   type="button"
                 >
                   <MessageSquare

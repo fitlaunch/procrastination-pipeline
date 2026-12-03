@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { fetchBoard, registerUser } from "./helpers";
+import { columns, fetchBoard, registerUser } from "./helpers";
 
 const chatRoute = "**/api/boards/*/chat";
 
@@ -81,7 +81,7 @@ test("sizes the chat beside the board on laptops and below it on smaller screens
   const chat = page.getByRole("complementary", { name: "AI chat" });
   const boardBox = await board.boundingBox();
   const chatBox = await chat.boundingBox();
-  const columnBox = await page.locator('[data-testid^="column-"]').first().boundingBox();
+  const columnBox = await columns(page).first().boundingBox();
   if (!boardBox || !chatBox || !columnBox) {
     throw new Error("Unable to resolve responsive layout bounds.");
   }

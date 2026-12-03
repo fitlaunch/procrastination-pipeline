@@ -38,6 +38,7 @@ import {
   updateCard as updateCardRequest,
   type CardFields,
 } from "@/lib/api";
+import { errorMessage } from "@/lib/errors";
 import {
   PRIORITIES,
   boardStats,
@@ -54,13 +55,10 @@ const collisionDetection = (args: Parameters<typeof pointerWithin>[0]) => {
   return pointerCollisions.length > 0 ? pointerCollisions : closestCorners(args);
 };
 
-const errorMessage = (error: unknown, fallback: string) =>
-  error instanceof Error ? error.message : fallback;
-
 type KanbanBoardProps = {
   boardId: string;
-  onBoardChanged?: (board: { id: string; name: string; description: string }) => void;
-  onBoardDeleted?: (boardId: string) => void;
+  onBoardChanged: (board: { id: string; name: string; description: string }) => void;
+  onBoardDeleted: (boardId: string) => void;
 };
 
 export const KanbanBoard = ({ boardId, onBoardChanged, onBoardDeleted }: KanbanBoardProps) => {
@@ -79,34 +77,22 @@ export const KanbanBoard = ({ boardId, onBoardChanged, onBoardDeleted }: KanbanB
     })
   );
 
-  const refreshBoard = useCallback(async () => {
-    try {
-      setBoard(await getBoard(boardId));
-      setError(null);
-    } catch (requestError) {
-      setError(errorMessage(requestError, "Unable to load the board."));
-    }
-  }, [boardId]);
-
-  useEffect(() => {
-    let isMounted = true;
-    getBoard(boardId).then(
-      (loadedBoard) => {
-        if (isMounted) {
+  // Loads the board on mount, on Retry, and after the AI changes it.
+  const refreshBoard = useCallback(
+    () =>
+      getBoard(boardId).then(
+        (loadedBoard) => {
           setBoard(loadedBoard);
           setError(null);
-        }
-      },
-      (requestError: unknown) => {
-        if (isMounted) {
-          setError(errorMessage(requestError, "Unable to load the board."));
-        }
-      }
-    );
-    return () => {
-      isMounted = false;
-    };
-  }, [boardId]);
+        },
+        (requestError: unknown) => setError(errorMessage(requestError, "Unable to load the board."))
+      ),
+    [boardId]
+  );
+
+  useEffect(() => {
+    void refreshBoard();
+  }, [refreshBoard]);
 
   const runMutation = async (mutation: () => Promise<void>) => {
     setError(null);
@@ -161,7 +147,7 @@ export const KanbanBoard = ({ boardId, onBoardChanged, onBoardDeleted }: KanbanB
     return runMutation(async () => {
       const summary = await updateBoardRequest(boardId, { [field]: value });
       updateBoardState((previous) => ({ ...previous, name: summary.name, description: summary.description }));
-      onBoardChanged?.(summary);
+      onBoardChanged(summary);
     });
   };
 
@@ -171,7 +157,7 @@ export const KanbanBoard = ({ boardId, onBoardChanged, onBoardDeleted }: KanbanB
     }
     const deleted = await runMutation(() => deleteBoardRequest(boardId));
     if (deleted) {
-      onBoardDeleted?.(boardId);
+      onBoardDeleted(boardId);
     }
   };
 
@@ -330,14 +316,14 @@ export const KanbanBoard = ({ boardId, onBoardChanged, onBoardDeleted }: KanbanB
           </div>
           <dl className="flex flex-wrap gap-2 text-sm" aria-label="Board summary">
             {[
-              ["Cards", stats.total],
-              ["Done", stats.done],
-              ["High priority", stats.highPriority],
-              ["Overdue", stats.overdue],
-            ].map(([label, value]) => (
+              { label: "Cards", value: stats.total, isAlert: false },
+              { label: "Done", value: stats.done, isAlert: false },
+              { label: "High priority", value: stats.highPriority, isAlert: false },
+              { label: "Overdue", value: stats.overdue, isAlert: stats.overdue > 0 },
+            ].map(({ label, value, isAlert }) => (
               <div
                 className={`rounded-xl px-3 py-1.5 ${
-                  label === "Overdue" && Number(value) > 0
+                  isAlert
                     ? "bg-[var(--danger-bg)] text-[var(--danger-text)]"
                     : "bg-[var(--surface-muted)] text-[var(--text-secondary)]"
                 }`}

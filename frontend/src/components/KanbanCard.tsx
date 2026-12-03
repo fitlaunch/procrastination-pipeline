@@ -19,28 +19,37 @@ const priorityClass = {
   low: "bg-[var(--priority-low-bg)] text-[var(--priority-low-text)]",
 };
 
-export const CardMeta = ({ card, overdue }: { card: Card; overdue: boolean }) => (
-  <div className="mb-1.5 flex flex-wrap items-center gap-1.5 text-xs font-semibold">
-    <span className={clsx("rounded-full px-2 py-0.5 capitalize", priorityClass[card.priority])}>
-      {card.priority}
-      <span className="sr-only"> priority</span>
-    </span>
-    {card.dueDate && (
-      <span
-        className={clsx(
-          "flex items-center gap-1 rounded-full px-2 py-0.5",
-          overdue
-            ? "bg-[var(--danger-bg)] text-[var(--danger-text)]"
-            : "bg-[var(--surface-muted)] text-[var(--text-secondary)]"
-        )}
-        title={card.dueDate}
-      >
-        <CalendarDays aria-hidden="true" className="h-3.5 w-3.5" />
-        {overdue ? "Overdue: " : "Due "}
-        {formatDueDate(card.dueDate)}
+// Shared by the card and its drag preview so both look the same.
+export const CardContent = ({ card, overdue }: { card: Card; overdue: boolean }) => (
+  <>
+    <div className="mb-1.5 flex flex-wrap items-center gap-1.5 text-xs font-semibold">
+      <span className={clsx("rounded-full px-2 py-0.5 capitalize", priorityClass[card.priority])}>
+        {card.priority}
+        <span className="sr-only"> priority</span>
       </span>
+      {card.dueDate && (
+        <span
+          className={clsx(
+            "flex items-center gap-1 rounded-full px-2 py-0.5",
+            overdue
+              ? "bg-[var(--danger-bg)] text-[var(--danger-text)]"
+              : "bg-[var(--surface-muted)] text-[var(--text-secondary)]"
+          )}
+          title={card.dueDate}
+        >
+          <CalendarDays aria-hidden="true" className="h-3.5 w-3.5" />
+          {overdue ? "Overdue: " : "Due "}
+          {formatDueDate(card.dueDate)}
+        </span>
+      )}
+    </div>
+    <h4 className="break-words font-display text-base font-semibold leading-6 text-[var(--text-primary)]">
+      {card.title}
+    </h4>
+    {card.details && (
+      <p className="mt-1.5 break-words text-sm leading-6 text-[var(--text-secondary)]">{card.details}</p>
     )}
-  </div>
+  </>
 );
 
 type KanbanCardProps = {
@@ -81,27 +90,13 @@ export const KanbanCard = ({ card, today, isDone, onUpdate, onDelete }: KanbanCa
             dueDate: card.dueDate,
           }}
           labelPrefix="Edit"
-          onCancel={() => setIsEditing(false)}
-          onSubmit={async (fields) => {
-            const saved = await onUpdate(card.id, fields);
-            if (saved) {
-              setIsEditing(false);
-            }
-            return saved;
-          }}
+          onClose={() => setIsEditing(false)}
+          onSubmit={(fields) => onUpdate(card.id, fields)}
           submitLabel="Save changes"
         />
       ) : (
         <div>
-          <CardMeta card={card} overdue={overdue} />
-          <h4 className="break-words font-display text-base font-semibold leading-6 text-[var(--text-primary)]">
-            {card.title}
-          </h4>
-          {card.details && (
-            <p className="mt-1.5 break-words text-sm leading-6 text-[var(--text-secondary)]">
-              {card.details}
-            </p>
-          )}
+          <CardContent card={card} overdue={overdue} />
           <div className="mt-3 flex flex-wrap justify-end gap-2">
             <button
               type="button"

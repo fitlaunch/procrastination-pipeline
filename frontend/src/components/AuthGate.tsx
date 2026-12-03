@@ -6,6 +6,7 @@ import { AuthScreen } from "@/components/AuthScreen";
 import { clearSavedChats } from "@/components/ChatSidebar";
 import { ACTIVE_BOARD_STORAGE_KEY, Workspace } from "@/components/Workspace";
 import { getCurrentUser, logout, type User } from "@/lib/api";
+import { errorMessage } from "@/lib/errors";
 import { setTheme } from "@/lib/theme";
 
 export const AuthGate = () => {
@@ -21,8 +22,7 @@ export const AuthGate = () => {
   const loadSession = useCallback(() => {
     getCurrentUser().then(
       (currentUser) => (currentUser ? signIn(currentUser) : setUser(null)),
-      (requestError: unknown) =>
-        setError(requestError instanceof Error ? requestError.message : "Unable to reach the server.")
+      (requestError: unknown) => setError(errorMessage(requestError, "Unable to reach the server."))
     );
   }, [signIn]);
 

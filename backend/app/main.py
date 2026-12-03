@@ -1,9 +1,8 @@
 import hashlib
-import os
 import secrets
 import sqlite3
 from contextlib import asynccontextmanager
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Annotated, Iterator
 from uuid import uuid4
@@ -13,7 +12,6 @@ from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from app.database import (
-    DEFAULT_DATABASE_PATH,
     connect,
     create_board,
     create_user,
@@ -28,6 +26,7 @@ from app.openrouter import (
     chat_completion,
 )
 from app.schemas import (
+    BoardOperation,
     BoardResponse,
     BoardSummary,
     CardResponse,
@@ -35,19 +34,19 @@ from app.schemas import (
     ChatRequest,
     ChatResponse,
     ColumnResponse,
-    CreateBoardOperation,
     CreateBoardRequest,
+    CreateCardOperation,
     CreateCardRequest,
     CreateColumnRequest,
     DeleteAccountRequest,
-    DeleteBoardOperation,
-    EditBoardOperation,
+    DeleteCardOperation,
+    EditCardOperation,
     LoginRequest,
-    MoveBoardOperation,
+    MoveCardOperation,
     MoveCardRequest,
     MoveColumnRequest,
     RegisterRequest,
-    RenameBoardOperation,
+    RenameColumnOperation,
     RenameColumnRequest,
     UpdateBoardRequest,
     UpdateCardRequest,
@@ -58,6 +57,7 @@ from app.schemas import (
 
 SESSION_COOKIE = "pm_session"
 SESSION_DAYS = 30
+TIMESTAMP_FORMAT = "%Y-%m-%d %H:%M:%S"
 
 static_dir = Path(__file__).resolve().parent.parent / "static"
 router = APIRouter()
@@ -79,7 +79,7 @@ def hash_token(token: str) -> str:
 
 
 def now_text() -> str:
-    return datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S")
+    return datetime.now(UTC).strftime(TIMESTAMP_FORMAT)
 
 
 def get_current_user(
@@ -121,7 +121,7 @@ def start_session(connection: sqlite3.Connection, response: Response, user_id: s
         connection.execute("DELETE FROM sessions WHERE expires_at <= ?", (now_text(),))
         connection.execute(
             "INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)",
-            (hash_token(token), user_id, expires_at.strftime("%Y-%m-%d %H:%M:%S")),
+            (hash_token(token), user_id, expires_at.strftime(TIMESTAMP_FORMAT)),
         )
     response.set_cookie(
         SESSION_COOKIE,
@@ -289,7 +289,7 @@ def insert_card(
     title: str,
     details: str,
     priority: str,
-    due_date,
+    due_date: date | None,
     position: int | None,
 ) -> str:
     card_ids = get_column_card_ids(connection, column_id)
@@ -345,62 +345,61 @@ def remove_card(connection: sqlite3.Connection, card: sqlite3.Row) -> None:
     set_column_card_order(connection, card["column_id"], get_column_card_ids(connection, card["column_id"]))
 
 
-def validate_board_updates(connection: sqlite3.Connection, board_id: str, updates: list) -> None:
+def validate_board_updates(
+    connection: sqlite3.Connection, board_id: str, updates: list[BoardOperation]
+) -> None:
+    # Replays the updates against an in-memory copy of the board's card order.
     card_ids_by_column = {
         column_id: get_column_card_ids(connection, column_id)
         for column_id in get_ordered_ids(connection, "columns", "board_id", board_id)
     }
 
-    def column_of(card_id: str) -> str | None:
-        return next(
-            (column_id for column_id, ids in card_ids_by_column.items() if card_id in ids),
-            None,
-        )
+    def column_card_ids(column_id: str) -> list[str]:
+        if column_id not in card_ids_by_column:
+            raise HTTPException(status_code=422, detail="AI referenced an unknown column.")
+        return card_ids_by_column[column_id]
+
+    def card_ids_holding(card_id: str) -> list[str]:
+        for card_ids in card_ids_by_column.values():
+            if card_id in card_ids:
+                return card_ids
+        raise HTTPException(status_code=422, detail="AI referenced an unknown card.")
 
     for index, update in enumerate(updates):
-        if isinstance(update, RenameBoardOperation):
-            if update.column_id not in card_ids_by_column:
-                raise HTTPException(status_code=422, detail="AI referenced an unknown column.")
-        elif isinstance(update, CreateBoardOperation):
-            if update.column_id not in card_ids_by_column:
-                raise HTTPException(status_code=422, detail="AI referenced an unknown column.")
-            target = card_ids_by_column[update.column_id]
+        if isinstance(update, RenameColumnOperation):
+            column_card_ids(update.column_id)
+        elif isinstance(update, CreateCardOperation):
+            target = column_card_ids(update.column_id)
             position = len(target) if update.position is None else update.position
             if position > len(target):
                 raise HTTPException(status_code=422, detail="AI card position is out of range.")
             target.insert(position, f"ai:{index}")
-        elif isinstance(update, EditBoardOperation):
-            if column_of(update.card_id) is None:
-                raise HTTPException(status_code=422, detail="AI referenced an unknown card.")
-        elif isinstance(update, DeleteBoardOperation):
-            source_column_id = column_of(update.card_id)
-            if source_column_id is None:
-                raise HTTPException(status_code=422, detail="AI referenced an unknown card.")
-            card_ids_by_column[source_column_id].remove(update.card_id)
-        elif isinstance(update, MoveBoardOperation):
-            source_column_id = column_of(update.card_id)
-            if source_column_id is None:
-                raise HTTPException(status_code=422, detail="AI referenced an unknown card.")
-            if update.column_id not in card_ids_by_column:
-                raise HTTPException(status_code=422, detail="AI referenced an unknown column.")
-            card_ids_by_column[source_column_id].remove(update.card_id)
-            target = card_ids_by_column[update.column_id]
+        elif isinstance(update, EditCardOperation):
+            card_ids_holding(update.card_id)
+        elif isinstance(update, DeleteCardOperation):
+            card_ids_holding(update.card_id).remove(update.card_id)
+        elif isinstance(update, MoveCardOperation):
+            source = card_ids_holding(update.card_id)
+            target = column_card_ids(update.column_id)
+            source.remove(update.card_id)
             if update.position > len(target):
                 raise HTTPException(status_code=422, detail="AI card position is out of range.")
             target.insert(update.position, update.card_id)
 
 
-def apply_board_updates(connection: sqlite3.Connection, board_id: str, updates: list) -> None:
+def apply_board_updates(
+    connection: sqlite3.Connection, board_id: str, updates: list[BoardOperation]
+) -> None:
     validate_board_updates(connection, board_id, updates)
 
     with connection:
         for update in updates:
-            if isinstance(update, RenameBoardOperation):
+            if isinstance(update, RenameColumnOperation):
                 connection.execute(
                     "UPDATE columns SET title = ? WHERE id = ? AND board_id = ?",
                     (update.title, update.column_id, board_id),
                 )
-            elif isinstance(update, CreateBoardOperation):
+            elif isinstance(update, CreateCardOperation):
                 insert_card(
                     connection,
                     update.column_id,
@@ -410,7 +409,7 @@ def apply_board_updates(connection: sqlite3.Connection, board_id: str, updates: 
                     update.due_date,
                     update.position,
                 )
-            elif isinstance(update, EditBoardOperation):
+            elif isinstance(update, EditCardOperation):
                 card = get_card(connection, board_id, update.card_id)
                 connection.execute(
                     """
@@ -425,9 +424,9 @@ def apply_board_updates(connection: sqlite3.Connection, board_id: str, updates: 
                         update.card_id,
                     ),
                 )
-            elif isinstance(update, DeleteBoardOperation):
+            elif isinstance(update, DeleteCardOperation):
                 remove_card(connection, get_card(connection, board_id, update.card_id))
-            elif isinstance(update, MoveBoardOperation):
+            elif isinstance(update, MoveCardOperation):
                 relocate_card(
                     connection,
                     get_card(connection, board_id, update.card_id),
@@ -734,9 +733,7 @@ def move_card(card_id: str, request: MoveCardRequest, user: CurrentUser, connect
 
 
 def create_app(database_path: str | Path | None = None) -> FastAPI:
-    resolved_database_path = resolve_database_path(
-        database_path or os.environ.get("DATABASE_PATH", DEFAULT_DATABASE_PATH)
-    )
+    resolved_database_path = resolve_database_path(database_path)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI):

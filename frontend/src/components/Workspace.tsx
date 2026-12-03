@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import {
   CircleAlert,
   LayoutGrid,
@@ -21,6 +21,7 @@ import {
   type BoardSummary,
   type User,
 } from "@/lib/api";
+import { errorMessage } from "@/lib/errors";
 import type { Theme } from "@/lib/theme";
 
 export const ACTIVE_BOARD_STORAGE_KEY = "pm-active-board";
@@ -58,8 +59,7 @@ export const Workspace = ({ user, onUserChange, onLogout, onAccountDeleted }: Wo
         setBoards(loaded);
         selectBoard(pickBoard(loaded, localStorage.getItem(ACTIVE_BOARD_STORAGE_KEY)));
       },
-      (requestError: unknown) =>
-        setError(requestError instanceof Error ? requestError.message : "Unable to load boards.")
+      (requestError: unknown) => setError(errorMessage(requestError, "Unable to load boards."))
     );
   }, [selectBoard]);
 
@@ -80,7 +80,7 @@ export const Workspace = ({ user, onUserChange, onLogout, onAccountDeleted }: Wo
       setNewBoardName("");
       setError(null);
     } catch (requestError) {
-      setError(requestError instanceof Error ? requestError.message : "Unable to create the board.");
+      setError(errorMessage(requestError, "Unable to create the board."));
     }
   };
 
@@ -100,6 +100,50 @@ export const Workspace = ({ user, onUserChange, onLogout, onAccountDeleted }: Wo
     // The local theme already changed; saving it to the account is best effort.
     updateProfile({ theme }).then(onUserChange, () => undefined);
   };
+
+  let content: ReactNode = null;
+  if (view === "account") {
+    content = (
+      <AccountSettings
+        user={user}
+        onUserChange={onUserChange}
+        onAccountDeleted={onAccountDeleted}
+        onClose={() => setView("board")}
+      />
+    );
+  } else if (boards === null) {
+    if (!error) {
+      content = (
+        <p className="flex items-center justify-center gap-2 py-24 text-sm text-[var(--text-secondary)]" role="status">
+          <LoaderCircle aria-hidden="true" className="h-4 w-4 animate-spin" />
+          Loading boards...
+        </p>
+      );
+    }
+  } else if (activeBoardId) {
+    content = (
+      <KanbanBoard
+        key={activeBoardId}
+        boardId={activeBoardId}
+        onBoardChanged={handleBoardChanged}
+        onBoardDeleted={handleBoardDeleted}
+      />
+    );
+  } else {
+    content = (
+      <section className="panel flex flex-col items-center gap-3 px-6 py-16 text-center">
+        <LayoutGrid aria-hidden="true" className="h-8 w-8 text-[var(--gray-text)]" />
+        <h2 className="font-display text-xl font-semibold">No boards yet</h2>
+        <p className="text-sm text-[var(--text-secondary)]">
+          Create a board to start planning your project.
+        </p>
+        <button className="btn-primary" onClick={() => setIsCreating(true)} type="button">
+          <Plus aria-hidden="true" className="h-4 w-4" />
+          Create your first board
+        </button>
+      </section>
+    );
+  }
 
   return (
     <main className="mx-auto flex min-h-screen max-w-[1800px] flex-col gap-6 px-4 pb-12 pt-6 sm:px-6">
@@ -200,40 +244,7 @@ export const Workspace = ({ user, onUserChange, onLogout, onAccountDeleted }: Wo
         </p>
       )}
 
-      {view === "account" ? (
-        <AccountSettings
-          user={user}
-          onUserChange={onUserChange}
-          onAccountDeleted={onAccountDeleted}
-          onClose={() => setView("board")}
-        />
-      ) : boards === null ? (
-        !error && (
-          <p className="flex items-center justify-center gap-2 py-24 text-sm text-[var(--text-secondary)]" role="status">
-            <LoaderCircle aria-hidden="true" className="h-4 w-4 animate-spin" />
-            Loading boards...
-          </p>
-        )
-      ) : activeBoardId ? (
-        <KanbanBoard
-          key={activeBoardId}
-          boardId={activeBoardId}
-          onBoardChanged={handleBoardChanged}
-          onBoardDeleted={handleBoardDeleted}
-        />
-      ) : (
-        <section className="panel flex flex-col items-center gap-3 px-6 py-16 text-center">
-          <LayoutGrid aria-hidden="true" className="h-8 w-8 text-[var(--gray-text)]" />
-          <h2 className="font-display text-xl font-semibold">No boards yet</h2>
-          <p className="text-sm text-[var(--text-secondary)]">
-            Create a board to start planning your project.
-          </p>
-          <button className="btn-primary" onClick={() => setIsCreating(true)} type="button">
-            <Plus aria-hidden="true" className="h-4 w-4" />
-            Create your first board
-          </button>
-        </section>
-      )}
+      {content}
     </main>
   );
 };
